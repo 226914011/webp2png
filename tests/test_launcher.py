@@ -4,6 +4,12 @@ The launcher is exercised through the real ``cmd.exe`` so that quoting,
 positional argument handling, cleanup flag composition, extra-argument
 forwarding and exit-code propagation are all covered end to end.  The tests
 only run on Windows and are skipped cleanly everywhere else.
+
+Cleanup policy exercised here (v2.0.1): the Python default deletes converted
+originals after a fully successful run.  The launcher passes no cleanup flag
+for the default / ``delete`` modes, ``--keep`` for keep modes (and for
+unrecognized modes, as a safety net), and ``--cleanup-converted`` for
+``cleanup``.
 """
 
 import json
@@ -28,6 +34,18 @@ LAUNCHER_TESTS_AVAILABLE = (
     and CMD_EXE is not None
     and LAUNCHER.is_file()
     and Image is not None
+)
+
+DEFAULT_CLEANUP_ECHO = (
+    "Cleanup mode: Delete converted originals after a fully successful run "
+    "(default)"
+)
+KEEP_CLEANUP_ECHO = "Cleanup mode: Keep originals"
+CLEANUP_ALL_ECHO = (
+    "Cleanup mode: Delete converted originals even when other files fail"
+)
+UNKNOWN_CLEANUP_ECHO = (
+    "Cleanup mode: Keep originals (unrecognized cleanup mode ignored)"
 )
 
 
@@ -109,9 +127,9 @@ class LauncherTests(unittest.TestCase):
         )
 
     # ------------------------------------------------------------------
-    # Cleanup modes
+    # Default cleanup mode (no cleanup flag)
     # ------------------------------------------------------------------
-    def test_default_mode_keeps_original(self):
+    def test_default_mode_deletes_original_after_success(self):
         source = self.make_input()
         output = self.base / "output folder"
 
@@ -120,19 +138,37 @@ class LauncherTests(unittest.TestCase):
         code, stdout, stderr = result
 
         self.assertTrue((output / "good.png").is_file())
-        self.assertTrue((source / "good.webp").is_file())
+        self.assertFalse((source / "good.webp").exists())
         self.assertIn("Output mode: custom folder", stdout)
         self.assertIn('Output folder: "%s"' % output, stdout)
         self.assertIn("Workers: 1", stdout)
-        self.assertIn("Cleanup mode: Keep originals (default)", stdout)
+        self.assertIn(DEFAULT_CLEANUP_ECHO, stdout)
         self.assertNotIn("Progress update interval:", stdout)
         self.assertIn("Done.", stdout)
         self.assertNotIn("deprecated", (stdout + stderr).lower())
 
+    def test_default_mode_keeps_originals_on_partial_failure(self):
+        source = self.make_input(
+            good=("good.webp",), corrupt=("bad.webp",)
+        )
+        output = self.base / "output folder"
+
+        result = self.run_launcher(source, output, "1")
+        self.assert_exit_code(result, 1)
+        code, stdout, stderr = result
+
+        self.assertTrue((output / "good.png").is_file())
+        self.assertFalse((output / "bad.png").exists())
+        self.assertTrue((source / "good.webp").is_file())
+        self.assertTrue((source / "bad.webp").is_file())
+        self.assertIn(DEFAULT_CLEANUP_ECHO, stdout)
+        self.assertIn("Finished with exit code 1.", stdout)
+
+    # ------------------------------------------------------------------
+    # Keep modes (launcher passes --keep)
+    # ------------------------------------------------------------------
     def test_keep_mode_values_keep_originals(self):
-        # Lowercase "keep" is covered by the default/partial-failure tests;
-        # "KEEP" here checks the case-insensitive comparison.
-        for index, mode in enumerate(("KEEP", "1", "true", "")):
+        for index, mode in enumerate(("keep", "KEEP", "1", "true")):
             with self.subTest(mode=mode):
                 source = self.make_input("input keep %d" % index)
                 output = self.base / ("output keep %d" % index)
@@ -145,13 +181,31 @@ class LauncherTests(unittest.TestCase):
                 )
                 self.assertTrue((output / "good.png").is_file())
                 self.assertTrue((source / "good.webp").is_file())
-                self.assertIn(
-                    "Cleanup mode: Keep originals (default)", stdout
-                )
+                self.assertIn(KEEP_CLEANUP_ECHO, stdout)
                 self.assertIn("Progress update interval: 0s", stdout)
                 self.assertNotIn("deprecated", (stdout + stderr).lower())
                 self.assertNotIn("Warning:", stdout + stderr)
 
+    def test_keep_mode_keeps_originals_on_partial_failure(self):
+        source = self.make_input(
+            good=("good.webp",), corrupt=("bad.webp",)
+        )
+        output = self.base / "output folder"
+
+        result = self.run_launcher(source, output, "1", "keep", "0")
+        self.assert_exit_code(result, 1)
+        code, stdout, stderr = result
+
+        self.assertTrue((output / "good.png").is_file())
+        self.assertFalse((output / "bad.png").exists())
+        self.assertTrue((source / "good.webp").is_file())
+        self.assertTrue((source / "bad.webp").is_file())
+        self.assertIn(KEEP_CLEANUP_ECHO, stdout)
+        self.assertIn("Finished with exit code 1.", stdout)
+
+    # ------------------------------------------------------------------
+    # Delete modes (same default deletion, no cleanup flag)
+    # ------------------------------------------------------------------
     def test_delete_modes_remove_converted_originals(self):
         for index, mode in enumerate(
             ("delete", "delete-originals", "Delete")
@@ -168,56 +222,36 @@ class LauncherTests(unittest.TestCase):
                 )
                 self.assertTrue((output / "good.png").is_file())
                 self.assertFalse((source / "good.webp").exists())
-                self.assertIn(
-                    "Cleanup mode: Delete converted originals after a fully "
-                    "successful run",
-                    stdout,
-                )
+                self.assertIn(DEFAULT_CLEANUP_ECHO, stdout)
                 self.assertNotIn("Finished with exit code", stdout)
                 self.assertNotIn("deprecated", (stdout + stderr).lower())
 
-    def test_delete_mode_keeps_original_when_any_file_fails(self):
-        source = self.make_input(
-            good=("good.webp",), corrupt=("bad.webp",)
-        )
-        output = self.base / "output folder"
+    def test_delete_modes_keep_originals_on_partial_failure(self):
+        for index, mode in enumerate(("delete", "delete-originals")):
+            with self.subTest(mode=mode):
+                source = self.make_input(
+                    "input delete partial %d" % index,
+                    good=("good.webp",),
+                    corrupt=("bad.webp",),
+                )
+                output = self.base / ("output delete partial %d" % index)
 
-        result = self.run_launcher(source, output, "1", "delete", "0")
-        self.assert_exit_code(result, 1)
-        code, stdout, stderr = result
+                code, stdout, stderr = self.run_launcher(
+                    source, output, "1", mode, "0"
+                )
+                self.assertEqual(
+                    code, 1, msg="stdout:\n%s\nstderr:\n%s" % (stdout, stderr)
+                )
+                self.assertTrue((output / "good.png").is_file())
+                self.assertFalse((output / "bad.png").exists())
+                self.assertTrue((source / "good.webp").is_file())
+                self.assertTrue((source / "bad.webp").is_file())
+                self.assertIn(DEFAULT_CLEANUP_ECHO, stdout)
+                self.assertIn("Finished with exit code 1.", stdout)
 
-        self.assertTrue((output / "good.png").is_file())
-        self.assertFalse((output / "bad.png").exists())
-        self.assertTrue((source / "good.webp").is_file())
-        self.assertTrue((source / "bad.webp").is_file())
-        self.assertIn(
-            "Cleanup mode: Delete converted originals after a fully successful run",
-            stdout,
-        )
-        self.assertIn(
-            "Original sources not removed because conversion had failures.",
-            stdout,
-        )
-        self.assertIn("Finished with exit code 1.", stdout)
-
-    def test_default_keep_keeps_original_on_partial_failure(self):
-        source = self.make_input(
-            good=("good.webp",), corrupt=("bad.webp",)
-        )
-        output = self.base / "output folder"
-
-        result = self.run_launcher(source, output, "1", "keep", "0")
-        self.assert_exit_code(result, 1)
-        code, stdout, stderr = result
-
-        self.assertTrue((output / "good.png").is_file())
-        self.assertFalse((output / "bad.png").exists())
-        self.assertTrue((source / "good.webp").is_file())
-        self.assertTrue((source / "bad.webp").is_file())
-        self.assertIn("Cleanup mode: Keep originals (default)", stdout)
-        self.assertIn("Originals kept by default", stdout)
-        self.assertIn("Finished with exit code 1.", stdout)
-
+    # ------------------------------------------------------------------
+    # cleanup mode (launcher passes --cleanup-converted)
+    # ------------------------------------------------------------------
     def test_cleanup_mode_removes_converted_originals_even_on_failure(self):
         source = self.make_input(
             good=("good.webp",), corrupt=("bad.webp",)
@@ -232,12 +266,12 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse((output / "bad.png").exists())
         self.assertFalse((source / "good.webp").exists())
         self.assertTrue((source / "bad.webp").is_file())
-        self.assertIn(
-            "Cleanup mode: Delete converted originals even when other files fail",
-            stdout,
-        )
+        self.assertIn(CLEANUP_ALL_ECHO, stdout)
         self.assertIn("Finished with exit code 1.", stdout)
 
+    # ------------------------------------------------------------------
+    # Unknown cleanup mode (launcher passes --keep as a safety net)
+    # ------------------------------------------------------------------
     def test_unknown_cleanup_mode_warns_and_keeps_originals(self):
         source = self.make_input()
         output = self.base / "output folder"
@@ -254,10 +288,7 @@ class LauncherTests(unittest.TestCase):
             "will be kept.",
             combined,
         )
-        self.assertIn(
-            "Cleanup mode: Keep originals (unrecognized cleanup mode ignored)",
-            stdout,
-        )
+        self.assertIn(UNKNOWN_CLEANUP_ECHO, stdout)
         self.assertNotIn("deprecated", combined.lower())
 
     # ------------------------------------------------------------------
@@ -280,13 +311,13 @@ class LauncherTests(unittest.TestCase):
             "Output mode: outdir (sibling _output folder)", stdout
         )
         self.assertNotIn("Output folder:", stdout)
+        self.assertIn(KEEP_CLEANUP_ECHO, stdout)
 
     def test_in_place_output_mode(self):
         source = self.make_input("in place folder")
 
-        code, stdout, stderr = self.run_launcher(
-            source, "", "1", "delete", "0"
-        )
+        # Omitted cleanup mode (4th arg) = default deletion after success.
+        code, stdout, stderr = self.run_launcher(source, "", "1")
         self.assertEqual(
             code, 0, msg="stdout:\n%s\nstderr:\n%s" % (stdout, stderr)
         )
@@ -294,18 +325,19 @@ class LauncherTests(unittest.TestCase):
         self.assertTrue((source / "good.png").is_file())
         self.assertFalse((source / "good.webp").exists())
         self.assertIn("Output mode: in-place", stdout)
+        self.assertIn(DEFAULT_CLEANUP_ECHO, stdout)
 
     # ------------------------------------------------------------------
     # Extra arguments and other positional values
     # ------------------------------------------------------------------
     def test_extra_arguments_are_forwarded(self):
-        # --dry-run with the delete mode: nothing written or removed.
+        # --dry-run with the default cleanup mode: nothing written or removed.
         source = self.make_input("input dry run")
         output = self.base / "output folder"
         report = self.base / "re ports & more" / "report file.json"
 
         code, stdout, stderr = self.run_launcher(
-            source, output, "1", "delete", "0",
+            source, output, "1", "", "0",
             "--dry-run", "--report-json", report,
         )
         self.assertEqual(
@@ -316,10 +348,10 @@ class LauncherTests(unittest.TestCase):
         self.assertTrue(report.is_file(), "report was not written to %s" % report)
         report_data = json.loads(report.read_text(encoding="utf-8"))
         self.assertEqual(report_data["counts"]["would_convert"], 1)
-        self.assertIn("Dry run: 1 file(s) would be converted.", stdout)
-        self.assertIn("Dry run: original source removal skipped.", stdout)
+        self.assertIn("Dry run", stdout)
+        self.assertIn(DEFAULT_CLEANUP_ECHO, stdout)
 
-        # A real flag such as --optimize is composed with the cleanup flag.
+        # A real flag such as --optimize is composed with the delete mode.
         source_opt = self.make_input("input optimize")
         output_opt = self.base / "output optimize"
 
@@ -333,20 +365,21 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse((source_opt / "good.webp").exists())
 
     def test_python_usage_error_exit_code_is_propagated(self):
-        # --cleanup-converted requires --delete-originals; the Python parser
-        # exits with 2 and the launcher must surface that exact code.
+        # --keep conflicts with --cleanup-converted; the Python parser exits
+        # with 2 and the launcher must surface that exact code.
         source = self.make_input()
         output = self.base / "output folder"
 
         result = self.run_launcher(
-            source, output, "1", "keep", "0", "--cleanup-converted"
+            source, output, "1", "delete", "0",
+            "--keep", "--cleanup-converted",
         )
         self.assert_exit_code(result, 2)
         code, stdout, stderr = result
 
         self.assertIn("Finished with exit code 2.", stdout)
         self.assertNotIn("Done.", stdout)
-        self.assertIn("requires --delete-originals", stderr)
+        self.assertIn("error:", stderr)
         self.assertFalse((output / "good.png").exists())
         self.assertTrue((source / "good.webp").is_file())
 
@@ -373,7 +406,19 @@ class LauncherTests(unittest.TestCase):
                     code, 0, msg="stdout:\n%s\nstderr:\n%s" % (stdout, stderr)
                 )
                 self.assertIn("Usage:", stdout)
-                self.assertIn("cleanup mode", stdout)
+                self.assertIn("cleanup mode (case-insensitive):", stdout)
+                self.assertIn(
+                    "empty/delete - delete converted originals after a fully "
+                    "successful run (default)",
+                    stdout,
+                )
+                self.assertIn(
+                    "keep/1/true  - keep original .webp files", stdout
+                )
+                self.assertIn(
+                    "workers (0 = up to 8 workers, never more than the CPU count)",
+                    stdout,
+                )
                 self.assertNotIn(
                     "Converting .webp files recursively...", stdout
                 )

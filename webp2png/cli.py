@@ -38,9 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Convert one or many .webp files to .png",
         epilog=(
-            "Originals are kept by default. Pass --delete-originals to remove\n"
-            "successfully converted sources after a fully successful run.\n"
-            "--keep is deprecated and only kept for backward compatibility.\n"
+            "Originals are removed by default after a fully successful run.\n"
+            "Pass --keep to keep original sources.\n"
+            "--cleanup-converted removes successfully converted sources even when\n"
+            "other files fail. --delete-originals is deprecated because originals\n"
+            "are deleted by default.\n"
             "\n"
             "Exit codes: 0 success; 1 conversion, cleanup, or report failure;\n"
             "2 invalid input, usage, or output path; 130 interrupted by user."
@@ -115,8 +117,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep",
         action="store_true",
         help=(
-            "(deprecated) Originals are kept by default. Kept for backward "
-            "compatibility; cannot be combined with --delete-originals or "
+            "Keep original .webp sources instead of removing them after "
+            "conversion. Cannot be combined with --delete-originals or "
             "--cleanup-converted."
         ),
     )
@@ -133,16 +135,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--delete-originals",
         action="store_true",
         help=(
-            "Remove original .webp sources after conversion. Cleanup only runs "
-            "when the whole run has zero failures. Originals are kept by default."
+            "(deprecated) Originals are removed by default after a fully "
+            "successful run. Accepted for backward compatibility as a no-op; "
+            "cannot be combined with --keep."
         ),
     )
     parser.add_argument(
         "--cleanup-converted",
         action="store_true",
         help=(
-            "With --delete-originals, remove every successfully converted source "
-            "even if other files failed. Requires --delete-originals."
+            "Remove every successfully converted source even if other files "
+            "failed. Cannot be combined with --keep."
         ),
     )
     parser.add_argument(
@@ -197,8 +200,6 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
             "--keep cannot be combined with --delete-originals or "
             "--cleanup-converted."
         )
-    if args.cleanup_converted and not args.delete_originals:
-        parser.error("--cleanup-converted requires --delete-originals.")
     return args
 
 
@@ -427,17 +428,10 @@ def print_cleanup_result(
 ) -> None:
     mode = cleanup_result.mode
     if mode == "none":
-        if dry_run and delete_originals:
+        if dry_run:
             print("Dry run: original source removal skipped.")
         elif keep:
-            print(
-                "Originals kept (--keep is deprecated; originals are kept by default)."
-            )
-        else:
-            print(
-                "Originals kept by default (pass --delete-originals to remove "
-                "converted sources)."
-            )
+            print("Original sources kept because --keep was provided.")
         return
     if mode == "on-success" and summary.failed > 0:
         print("Original sources not removed because conversion had failures.")
@@ -481,9 +475,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except SystemExit as exc:
         return _system_exit_code(exc)
 
-    if args.keep:
+    if args.delete_originals:
         print(
-            "WARNING: --keep is deprecated; originals are kept by default.",
+            "WARNING: --delete-originals is deprecated; originals are removed "
+            "by default.",
             file=sys.stderr,
         )
 
@@ -543,7 +538,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     try:
         cleanup_mode = determine_cleanup_mode(
-            args.delete_originals,
+            args.keep,
             args.cleanup_converted,
             args.dry_run,
         )

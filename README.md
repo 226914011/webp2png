@@ -2,16 +2,17 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-Version 2.0.0
+Version 2.0.1
 
 A small Python tool that converts `.webp` images to `.png` in bulk. It accepts a
 single file or a folder tree, converts in parallel, reports progress and ships
 with a double-click-friendly Windows launcher.
 
-> **Breaking change in 2.0.0:** original `.webp` files are now **kept by
-> default**. Pass `--delete-originals` to remove successfully converted sources
-> after a fully successful run, or `--delete-originals --cleanup-converted` to
-> remove successfully converted sources even when other files fail. See
+> **Default cleanup restored in 2.0.1:** original `.webp` files are removed
+> after a fully successful run, as in the previous single-script version (2.0.0
+> briefly kept originals by default). Use `--keep` to keep originals, or
+> `--cleanup-converted` to remove successfully converted originals even when
+> other files fail. See
 > [Upgrading from the previous single-script version](#upgrading-from-the-previous-single-script-version).
 
 ## Features
@@ -30,10 +31,11 @@ with a double-click-friendly Windows launcher.
 - Skips existing PNGs by default; `--overwrite` replaces them
 - Output in place, to a custom folder, or to an automatic `<name>_output` sibling
   folder
-- Opt-in cleanup of converted originals: `--delete-originals` (only after a run
-  with zero failures) and `--cleanup-converted` (even when other files failed).
-  Skipped or failed sources are never removed, and the input root folder is never
-  deleted
+- Safe cleanup on by default: successfully converted `.webp` originals are
+  removed after a fully successful run (zero conversion failures), matching the
+  original single-script behavior. Skipped or failed sources are never removed,
+  and the input root folder is never deleted. Use `--keep` to keep originals, or
+  `--cleanup-converted` to remove converted originals even when other files fail
 - `--dry-run` previews a run without writing or deleting anything
 - `--report-json PATH` writes a machine-readable JSON report of the run
 - Animated WebP files are converted from their first frame, with a warning
@@ -81,12 +83,15 @@ py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4
 ```
 
 This converts every `.webp` under `D:\photos\webp` (including subfolders) to a
-`.png` next to the source and **keeps the originals**. To remove the converted
-sources after a fully successful run:
+`.png` next to the source and **removes the successfully converted originals**
+after a fully successful run. To keep the originals instead:
 
 ```bat
-py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4 --delete-originals
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4 --keep
 ```
+
+Originals are only removed when the whole run has zero conversion failures;
+skipped and failed sources are always kept.
 
 The same command-line interface is available as a module when run from the
 repository root (or with the repository on `PYTHONPATH`):
@@ -96,20 +101,27 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
 ```
 
 `py -3 webp_to_png_batch.py --help` lists every option, and `--version` prints
-`webp_to_png_batch.py 2.0.0`.
+`webp_to_png_batch.py 2.0.1`.
 
 ## Upgrading from the previous single-script version
 
-- **Originals are kept by default.** Previously, the single-script version
-  deleted converted `.webp` sources after a fully successful run. Add
-  `--delete-originals` to restore that behavior.
-- `--keep` is **deprecated**. It is still accepted so existing scripts keep
-  working, but it does nothing (originals are already kept) and prints a
-  deprecation warning. It cannot be combined with `--delete-originals` or
-  `--cleanup-converted` (exit code 2).
-- New cleanup option `--cleanup-converted` (requires `--delete-originals`)
-  removes successfully converted sources even when other files failed. Skipped
-  and failed sources are never removed.
+- **Default cleanup is restored (2.0.1).** The previous single-script version
+  removed converted `.webp` sources after a fully successful run. 2.0.1
+  restores that behavior: originals are removed by default when the run has
+  zero failures (2.0.0 briefly made cleanup opt-in and kept originals by
+  default). Only successfully converted sources are removed; skipped and failed
+  sources are never removed, and the input root folder is never deleted.
+- `--keep` keeps originals. It is no longer deprecated and prints no warning
+  (2.0.0 treated it as a deprecated no-op). It cannot be combined with
+  `--delete-originals` or `--cleanup-converted` (exit code 2).
+- `--cleanup-converted` now works on its own (it no longer requires
+  `--delete-originals`) and removes every successfully converted source even
+  when other files failed. It cannot be combined with `--keep`.
+- `--delete-originals` is now a deprecated no-op alias because deletion is the
+  default; it prints
+  `WARNING: --delete-originals is deprecated; originals are removed by default.`
+  to stderr. It cannot be combined with `--keep` and can be combined with
+  `--cleanup-converted`.
 - New options: `--executor`, `-q/--quiet`, `--report-json PATH` and `--version`.
 - `--workers 0` (the default) now resolves to at most 8 workers and never more
   than the CPU count; the previous single-script version used the full CPU
@@ -119,9 +131,10 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
   piped output gets plain per-file status lines without carriage returns.
   Failures and warnings go to stderr, including the `Failed conversions (N):`
   summary.
-- Launcher: position 4 is now a **cleanup mode** instead of a keep flag. Empty,
-  `keep`, `1` and `true` still keep originals; `delete` / `delete-originals` and
-  `cleanup` enable cleanup.
+- Launcher: position 4 is now a cleanup mode. Empty, `delete` and
+  `delete-originals` use the default (delete converted originals after a fully
+  successful run); `keep`, `1` and `true` pass `--keep`; `cleanup` passes
+  `--cleanup-converted`; an unknown value prints a warning and keeps originals.
 - The implementation moved into the `webp2png` package. `webp_to_png_batch.py`
   is now a thin entry point with the same command-line interface.
 
@@ -139,13 +152,13 @@ The launcher always converts recursively and forwards the arguments below to
 | 1 | Input folder. Defaults to `img` next to the launcher, which is created automatically. |
 | 2 | Output folder, `outdir` for `<input>_output`, or empty/omitted for in-place output. |
 | 3 | Worker count. `0` (the default) uses up to 8 workers, never more than the CPU count; an explicit value is honored. Capped by the number of conversion jobs. |
-| 4 | Cleanup mode: empty / `keep` / `1` / `true` = keep originals (default); `delete` / `delete-originals` = remove converted originals only after a fully successful run (`--delete-originals`); `cleanup` = remove converted originals even when other files fail (`--delete-originals --cleanup-converted`); an unknown value prints a warning and keeps originals. |
+| 4 | Cleanup mode: empty / `delete` / `delete-originals` = delete converted originals after a fully successful run (the default; no cleanup flag is passed); `keep` / `1` / `true` = keep originals (`--keep`); `cleanup` = delete converted originals even when other files fail (`--cleanup-converted`); an unknown value prints a warning and keeps originals. |
 | 5 | Progress redraw interval in seconds, e.g. `0.5`. |
 | 6+ | Extra arguments forwarded to `webp_to_png_batch.py`, e.g. `--overwrite --optimize --report-json "D:\reports\run.json"`. |
 
 Use an empty pair of quotes (`""`) to skip a positional argument you do not
-need. For example, to reach the cleanup mode without setting an output folder:
-`webp_to_png_launcher.bat "D:\photos\webp" "" 4 delete`.
+need. For example, to keep originals without setting an output folder:
+`webp_to_png_launcher.bat "D:\photos\webp" "" 4 keep`.
 
 Set the environment variable `NO_PAUSE=1` to skip the final pause. Run
 `webp_to_png_launcher.bat --help` (or `-h` / `/?`) as the first argument to
@@ -154,19 +167,23 @@ print a short usage summary.
 ### Examples
 
 Convert the default `img` folder (double-click, or run with no arguments). PNGs
-are written next to the sources, and originals are kept (the default):
+are written next to the sources, and successfully converted originals are
+removed after a fully successful run (the default):
 
 ```bat
 webp_to_png_launcher.bat
 ```
 
-Convert a folder recursively in place and keep originals:
+Convert a folder recursively in place (originals are removed after a fully
+successful run):
 
 ```bat
 webp_to_png_launcher.bat "D:\photos\webp"
 ```
 
-Convert a UNC folder to a custom output folder with 4 workers (originals kept):
+Convert a UNC folder to a custom output folder with 4 workers. Successfully
+converted originals in the input folder are removed after a fully successful
+run unless you pass `keep`:
 
 ```bat
 webp_to_png_launcher.bat "\\SERVER\Share\Photos\MasterFolder" "D:\example\converted_output" 4
@@ -178,13 +195,14 @@ Convert to the automatic sibling folder `MasterFolder_output`:
 webp_to_png_launcher.bat "\\SERVER\Share\Photos\MasterFolder" outdir
 ```
 
-Delete converted originals after a fully successful run:
+Keep originals instead:
 
 ```bat
-webp_to_png_launcher.bat "D:\photos\webp" "" 4 delete
+webp_to_png_launcher.bat "D:\photos\webp" "" 4 keep
 ```
 
-Delete every converted original even if some files fail:
+Delete every converted original even if some files fail (passes
+`--cleanup-converted`):
 
 ```bat
 webp_to_png_launcher.bat "D:\photos\webp" "" 4 cleanup
@@ -221,19 +239,19 @@ py -3 -m webp2png [options] INPUT
 | `--compress-level 0-9` | PNG compression level (0 = fast, 9 = smallest). Default: `6`. |
 | `--workers N` | Number of files to convert at the same time. `0` (default) resolves to at most 8 workers and never more than the CPU count; an explicit value is used as given. The result is capped by the number of conversion jobs. Must be 0 or greater. |
 | `--outdir` | Write converted PNGs to a sibling folder named `<input folder>_output` (`<stem>_output` for a single file). Cannot be combined with `-o`. |
-| `--keep` | **Deprecated**, no-op. Originals are kept by default. Prints a deprecation warning and cannot be combined with `--delete-originals` or `--cleanup-converted`. |
+| `--keep` | Keep original `.webp` sources instead of deleting them. Cannot be combined with `--delete-originals` or `--cleanup-converted`. |
 | `--progress-interval S` | Minimum seconds between progress redraws. Default: `0.1`. Must be 0 or greater. |
-| `--delete-originals` | Remove original `.webp` sources after conversion, but only when the whole run has zero failures. |
-| `--cleanup-converted` | With `--delete-originals`, remove every successfully converted source even if other files failed. Requires `--delete-originals`. |
+| `--delete-originals` | **Deprecated** no-op alias: originals are removed by default. Prints a deprecation warning to stderr. Cannot be combined with `--keep`; can be combined with `--cleanup-converted`. |
+| `--cleanup-converted` | Remove every successfully converted source even if other files failed. Works on its own (no `--delete-originals` needed). Cannot be combined with `--keep`. |
 | `--executor {auto,threads,processes}` | Conversion executor. Default: `auto`, which runs inline for a single effective worker and otherwise picks threads or processes based on the batch. See [Executors](#executors). |
 | `-q`, `--quiet` | Suppress the live progress bar and per-file `OK`/`SKIP`/`DRY-RUN` lines. The final summary, failure summary, warnings and cleanup result are still printed. |
 | `--report-json PATH` | Write a JSON report of the run to `PATH`; parent folders are created. |
-| `--version` | Print `webp_to_png_batch.py 2.0.0` and exit. |
+| `--version` | Print `webp_to_png_batch.py 2.0.1` and exit. |
 | `-h`, `--help` | Show help and exit. |
 
 Invalid combinations and parser errors exit with code 2: `--outdir` together
-with `-o`, `--keep` together with a cleanup flag, `--cleanup-converted` without
-`--delete-originals`, a negative `--workers` or `--progress-interval`, a
+with `-o`, `--keep` together with `--delete-originals` or
+`--cleanup-converted`, a negative `--workers` or `--progress-interval`, a
 `--compress-level` outside 0-9, or an unknown `--executor` value.
 
 ### Executors
@@ -270,10 +288,11 @@ amortized.
 ```bat
 py -3 webp_to_png_batch.py "D:\photos\webp" -r
 py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --keep
 py -3 webp_to_png_batch.py "D:\photos\webp" -r --outdir --workers 4 --keep --progress-interval 0.5
 py -3 webp_to_png_batch.py "D:\photos\webp" -r -o "D:\photos\png" --dry-run
-py -3 webp_to_png_batch.py "D:\photos\webp" -r --delete-originals --workers 4
-py -3 webp_to_png_batch.py "D:\photos\webp" -r --delete-originals --cleanup-converted --report-json "D:\reports\webp-run.json"
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --cleanup-converted --report-json "D:\reports\webp-run.json"
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --delete-originals
 py -3 webp_to_png_batch.py "D:\photos\webp\one.webp" --optimize --compress-level 9
 py -3 webp_to_png_batch.py "D:\photos\webp" -r --executor threads -q
 py -3 -m webp2png "D:\photos\webp" -r --dry-run
@@ -308,33 +327,41 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 
 Existing PNGs are skipped by default and the corresponding `.webp` source is
 never deleted. With `--overwrite`, the PNG is replaced and the converted source
-becomes eligible for cleanup when a cleanup mode is enabled.
+becomes eligible for the usual cleanup (removed after a fully successful run
+unless `--keep` or `--dry-run` applies).
 
 ### Cleanup safety
 
-Originals are kept unless a cleanup mode is requested. Cleanup runs after all
-conversions finish, and only sources that were converted successfully can be
+Successfully converted `.webp` originals are removed by default after all
+conversions finish, but only when the whole run has zero failures (the same
+default as the previous single-script version). Use `--keep` to keep originals,
+or add `--cleanup-converted` to remove successfully converted originals even
+when other files failed. Only sources that were converted successfully can be
 removed.
 
 | Options | Report `cleanup.mode` | What is removed |
 | --- | --- | --- |
-| none (default) or `--keep` | `none` | Nothing |
-| `--delete-originals` | `on-success` | Successfully converted sources, only when the run had zero failures |
-| `--delete-originals --cleanup-converted` | `converted-only` | Successfully converted sources, even when other files failed |
+| none (default), or `--delete-originals` (deprecated no-op) | `on-success` | Successfully converted sources, only when the run had zero failures |
+| `--cleanup-converted` (with or without `--delete-originals`) | `converted-only` | Successfully converted sources, even when other files failed |
+| `--keep` | `none` | Nothing |
 | Any of the above with `--dry-run` | `none` | Nothing (no PNGs are written either) |
 
 - A source whose PNG was skipped or whose conversion failed is never removed.
-- With `--delete-originals` alone, a single failed conversion prevents all
-  source removal for the run. With `--cleanup-converted` as well, successful
-  conversions are still removed when other files fail.
+- With the default policy, a single failed conversion prevents all source
+  removal for the run. With `--cleanup-converted`, successful conversions are
+  still removed when other files fail.
 - After sources are removed, ancestor folders inside the input folder that
   became empty are removed as well. The input root folder itself is never
-  removed.
+  removed. This also applies to single-file input, where the source can be
+  removed but its folder is not.
 - `--dry-run` never deletes anything.
 - If removing a source fails, the run prints
   `ERROR: Failed to remove source file: <path> (<error>)` to stderr, still
   reports the cleanup result, and exits with code 1.
-- When cleanup is skipped for a failed run it prints
+- Cleanup messages: a dry run prints
+  `Dry run: original source removal skipped.`; `--keep` prints
+  `Original sources kept because --keep was provided.`; when the default policy
+  skips removal because of failures it prints
   `Original sources not removed because conversion had failures.` When cleanup
   runs it prints
   `Source cleanup result: removed_webp=..., removed_empty_dirs=..., failed=...`
@@ -346,9 +373,9 @@ removed.
 `--dry-run` reports each source as `DRY-RUN: <source> -> <target>` without
 writing PNGs or deleting anything. The final output is
 `Done. converted=0, skipped=..., failed=...`, followed by
-`Dry run: N file(s) would be converted.` With `--delete-originals` it also
-prints `Dry run: original source removal skipped.` The cleanup mode in a JSON
-report is `none` for dry runs.
+`Dry run: N file(s) would be converted.` It also prints
+`Dry run: original source removal skipped.` The cleanup mode in a JSON report
+is `none` for dry runs.
 
 ### Progress and output streams
 
@@ -426,7 +453,7 @@ Top-level fields:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `version` | string | `"2.0.0"` for this release. |
+| `version` | string | `"2.0.1"` for this release. |
 | `started_at`, `finished_at` | string | ISO 8601 local time with UTC offset, e.g. `2026-12-16T10:00:00.123456+08:00`. |
 | `input` | string | The input path as given. |
 | `output` | string or `null` | The effective output path (including a path derived by `--outdir`), or `null` for in-place output. |
@@ -441,10 +468,10 @@ Top-level fields:
 `cleanup` details:
 
 - `mode` is the cleanup **policy**, not whether files were actually removed:
-  `"none"` when cleanup is disabled (default, `--keep`, or any `--dry-run`);
-  `"on-success"` for `--delete-originals` (also when the run had failures and
-  nothing was removed); `"converted-only"` for
-  `--delete-originals --cleanup-converted`.
+  `"on-success"` by default (also when the run had failures and nothing was
+  removed, and when `--delete-originals` is supplied since it is a no-op);
+  `"converted-only"` for `--cleanup-converted` (with or without
+  `--delete-originals`); `"none"` for `--keep` or any `--dry-run`.
 - `removed_sources` lists only the source files that were actually removed.
 - `removed_empty_dirs` is the number of empty folders removed.
 - `failed` lists `{"path", "error"}` entries for source files that could not be
@@ -454,12 +481,12 @@ Lists are sorted: `converted`, `skipped`, `dry_run` and `failed` by `source`;
 `cleanup.removed_sources` by path; `cleanup.failed` by `path`. Paths use the
 platform's native separators (`\` on Windows).
 
-Example report (`--delete-originals`, one conversion, one PNG skipped because it
+Example report (default cleanup, one conversion, one PNG skipped because it
 already existed):
 
 ```json
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "started_at": "2026-12-16T10:00:00.123456+08:00",
   "finished_at": "2026-12-16T10:00:02.456789+08:00",
   "input": "D:\\photos\\webp",

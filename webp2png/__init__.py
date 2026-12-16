@@ -1,6 +1,6 @@
 """WebP to PNG batch converter package."""
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 
 from .cli import main
 

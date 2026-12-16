@@ -7,6 +7,96 @@ Traditional Chinese. This project follows [Semantic Versioning](https://semver.o
 
 No changes yet.
 
+## 2.0.1 - 2026-12-16
+
+### English
+
+**Changed (restored behavior)**
+
+- Default cleanup restored: successfully converted `.webp` originals are removed
+  again after a fully successful run (zero conversion failures), matching the
+  previous single-script version and including single-file input. 2.0.0 had
+  briefly made cleanup opt-in and kept originals by default. Skipped and failed
+  sources are never removed, the input root folder is never removed, empty
+  ancestor folders of removed sources are removed, `--dry-run` never deletes,
+  and a source-removal failure still exits with code 1.
+- `--keep` is no longer deprecated and prints no warning. It keeps originals and
+  cannot be combined with `--cleanup-converted` or `--delete-originals` (exit
+  code 2). In 2.0.0 it was a deprecated no-op.
+- `--cleanup-converted` no longer requires `--delete-originals`. It removes every
+  successfully converted source even when other files failed and cannot be
+  combined with `--keep`.
+- `--delete-originals` is now a deprecated no-op alias because deletion is the
+  default. It prints
+  `WARNING: --delete-originals is deprecated; originals are removed by default.`
+  to stderr, conflicts with `--keep`, and can be combined with
+  `--cleanup-converted`.
+- Launcher: position 4 mapping changed. Empty, `delete` and `delete-originals`
+  use the default (delete converted originals after a fully successful run; no
+  cleanup flag is passed); `keep`, `1` and `true` pass `--keep`; `cleanup` passes
+  `--cleanup-converted`; an unknown value warns and keeps originals. (2.0.0
+  passed `--delete-originals` / `--delete-originals --cleanup-converted`.)
+
+**Report and messages**
+
+- JSON report: schema unchanged. `cleanup.mode` is `"on-success"` by default
+  (also when a failed run skipped removal, with `removed_sources: []`, and when
+  the no-op `--delete-originals` is supplied), `"converted-only"` with
+  `--cleanup-converted`, and `"none"` with `--keep` or `--dry-run`.
+- Cleanup messages: a dry run prints `Dry run: original source removal skipped.`;
+  `--keep` prints `Original sources kept because --keep was provided.`; a failed
+  default run prints `Original sources not removed because conversion had
+  failures.` The existing `Source cleanup result: ...`,
+  `Kept input root folder: ...` and `No converted source files to remove.` lines
+  are unchanged.
+- Version bump to 2.0.1: `--version` prints `webp_to_png_batch.py 2.0.1`, and the
+  JSON report `version` is `"2.0.1"`.
+- Tests and docs updated for the restored default cleanup, the un-deprecated
+  `--keep`, the standalone `--cleanup-converted`, the deprecated no-op
+  `--delete-originals`, and the launcher mapping.
+
+### 繁體中文
+
+**變更（恢復原有行為）**
+
+- 恢復預設清理：轉換成功的 `.webp` 原始檔會在整次執行完全成功（零轉換失敗）後
+  再次被移除，與先前的單一指令碼版本相同，也包含單一檔案輸入。2.0.0 曾短暫改為
+  必須明確啟用清理並預設保留原始檔。被跳過或失敗的原始檔一律不會被移除，輸入根
+  資料夾永遠不會被移除，因移除原始檔而變空的上層資料夾會被移除，`--dry-run` 不會
+  刪除任何東西，原始檔移除失敗仍會以結束代碼 1 結束。
+- `--keep` 已不再棄用，也不會印出警告。它會保留原始檔，且不可與
+  `--cleanup-converted` 或 `--delete-originals` 同時使用（結束代碼 2）。在 2.0.0
+  中它曾是已棄用的無作用選項。
+- `--cleanup-converted` 不再需要 `--delete-originals`。即使其他檔案失敗，仍會移除
+  每個轉換成功的原始檔，且不可與 `--keep` 同時使用。
+- `--delete-originals` 現在是因為預設就會刪除而保留的已棄用無作用別名。它會在標準
+  錯誤輸出
+  `WARNING: --delete-originals is deprecated; originals are removed by default.`，
+  與 `--keep` 衝突，但可與 `--cleanup-converted` 一起使用。
+- 啟動器：第 4 個位置參數的對應方式改變。空白、`delete` 與 `delete-originals`
+  使用預設行為（整次執行完全成功後刪除轉換後的原始檔；不傳任何清理旗標）；
+  `keep`、`1`、`true` 會傳入 `--keep`；`cleanup` 會傳入 `--cleanup-converted`；
+  無法辨識的值會印出警告並保留原始檔。（2.0.0 曾傳入 `--delete-originals` /
+  `--delete-originals --cleanup-converted`。）
+
+**報告與訊息**
+
+- JSON 報告：結構不變。`cleanup.mode` 預設為 `"on-success"`（即使執行失敗而略過
+  移除、`removed_sources` 為 `[]`，或提供了無作用的 `--delete-originals`，也一樣）；
+  使用 `--cleanup-converted` 時為 `"converted-only"`；使用 `--keep` 或 `--dry-run`
+  時為 `"none"`。
+- 清理訊息：試運行會輸出 `Dry run: original source removal skipped.`；`--keep`
+  會輸出 `Original sources kept because --keep was provided.`；預設清理因轉換失敗
+  而略過移除時會輸出
+  `Original sources not removed because conversion had failures.`。既有的
+  `Source cleanup result: ...`、`Kept input root folder: ...` 與
+  `No converted source files to remove.` 不變。
+- 版本更新為 2.0.1：`--version` 輸出 `webp_to_png_batch.py 2.0.1`，JSON 報告的
+  `version` 為 `"2.0.1"`。
+- 測試與文件已更新，涵蓋恢復的預設清理、不再棄用的 `--keep`、可單獨使用的
+  `--cleanup-converted`、已棄用的無作用 `--delete-originals`，以及啟動器的對應
+  方式。
+
 ## 2.0.0 - 2026-12-16
 
 ### English

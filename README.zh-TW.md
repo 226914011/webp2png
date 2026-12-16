@@ -2,15 +2,15 @@
 
 [English](README.md) | 繁體中文
 
-版本 2.0.0
+版本 2.0.1
 
 一個可批次把 `.webp` 圖片轉換成 `.png` 的 Python 小工具。支援單一檔案或整個
 資料夾、可平行轉換、顯示進度，並附有可雙擊執行的 Windows 啟動器。
 
-> **2.0.0 的破壞性變更：** 原始 `.webp` 檔現在**預設保留**。若要在整次執行完全
-> 沒有失敗後刪除轉換成功的原始檔，請加上 `--delete-originals`；若要在其他檔案
-> 失敗時仍刪除轉換成功的原始檔，請使用 `--delete-originals --cleanup-converted`。
-> 詳見下方「從先前的單一指令碼版本升級」一節。
+> **2.0.1 恢復預設清理：** 原始 `.webp` 檔會在整次執行完全成功後移除，與先前的
+> 單一指令碼版本相同（2.0.0 曾短暫改為預設保留原始檔）。若要保留原始檔，請使用
+> `--keep`；若要在其他檔案失敗時仍移除轉換成功的原始檔，請使用
+> `--cleanup-converted`。詳見下方「從先前的單一指令碼版本升級」一節。
 
 ## 功能
 
@@ -24,9 +24,10 @@
   不會留下損毀的 PNG
 - 預設跳過已存在的 PNG；加上 `--overwrite` 才會覆寫
 - 可就地輸出、輸出到自訂資料夾，或自動輸出到同層的 `<名稱>_output` 資料夾
-- 可選擇清理轉換後的原始檔：`--delete-originals`（只在整次執行零失敗時刪除）、
-  `--cleanup-converted`（即使其他檔案失敗也刪除）。被跳過或失敗的原始檔一律
-  保留，輸入根資料夾永遠不會被刪除
+- 預設會安全清理：轉換成功的原始 `.webp` 檔會在整次執行完全成功（零轉換失敗）後
+  移除，與原本的單一指令碼行為相同。被跳過或失敗的原始檔一律不會被刪除，輸入根
+  資料夾永遠不會被移除。若要保留原始檔請使用 `--keep`；若要在其他檔案失敗時仍
+  移除轉換成功的原始檔請使用 `--cleanup-converted`
 - `--dry-run` 可預覽而不寫入或刪除任何檔案
 - `--report-json PATH` 會寫出可供程式讀取的 JSON 執行報告
 - 動畫 WebP 只轉換第一幀，並顯示警告
@@ -71,11 +72,13 @@ py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4
 ```
 
 這會把 `D:\photos\webp` 下所有 `.webp`（包含子資料夾）轉成原始檔旁邊的 `.png`，
-並**保留原始檔**。若要在整次執行完全沒有失敗後刪除轉換成功的原始檔：
+並在整次執行完全成功後**移除轉換成功的原始檔**。若要保留原始檔：
 
 ```bat
-py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4 --delete-originals
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4 --keep
 ```
+
+只有在整次執行零轉換失敗時才會移除原始檔；被跳過或失敗的原始檔一律保留。
 
 在儲存庫根目錄執行（或把儲存庫加入 `PYTHONPATH`）時，也可以用模組方式執行相同的
 命令列介面：
@@ -85,25 +88,34 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
 ```
 
 `py -3 webp_to_png_batch.py --help` 會列出所有選項；`--version` 會輸出
-`webp_to_png_batch.py 2.0.0`。
+`webp_to_png_batch.py 2.0.1`。
 
 ## 從先前的單一指令碼版本升級
 
-- **原始檔預設保留。** 先前的單一指令碼版本會在整次執行完全沒有失敗後刪除轉換
-  成功的 `.webp` 原始檔；加上 `--delete-originals` 即可恢復該行為。
-- `--keep` 已**棄用**。為了讓既有指令碼繼續運作，它仍會被接受，但不會有任何作用
-  （原始檔本來就會保留），並會印出棄用警告。它不可與 `--delete-originals` 或
-  `--cleanup-converted` 同時使用（結束代碼 2）。
-- 新增清理選項 `--cleanup-converted`（必須搭配 `--delete-originals`）：即使其他
-  檔案失敗，仍會刪除轉換成功的原始檔。被跳過或失敗的原始檔一律不會被刪除。
+- **恢復預設清理（2.0.1）。** 先前的單一指令碼版本會在整次執行完全成功後移除
+  轉換成功的 `.webp` 原始檔。2.0.1 恢復該行為：只要整次執行零失敗，預設就會移除
+  原始檔（2.0.0 曾短暫改為必須明確啟用清理，並預設保留原始檔）。只有轉換成功的
+  原始檔會被移除；被跳過或失敗的原始檔一律不會被移除，輸入根資料夾永遠不會被
+  刪除。
+- `--keep` 會保留原始檔。它已不再棄用，也不會印出警告（2.0.0 曾將它視為已棄用的
+  無作用選項）。它不可與 `--delete-originals` 或 `--cleanup-converted` 同時使用
+  （結束代碼 2）。
+- `--cleanup-converted` 現在可以單獨使用（不再需要 `--delete-originals`），即使
+  其他檔案失敗，仍會移除每個轉換成功的原始檔。它不可與 `--keep` 同時使用。
+- `--delete-originals` 現在是因為預設就會刪除而保留的已棄用無作用別名；它會在標準
+  錯誤輸出
+  `WARNING: --delete-originals is deprecated; originals are removed by default.`
+  警告。它不可與 `--keep` 同時使用，但可與 `--cleanup-converted` 一起使用。
 - 新增選項：`--executor`、`-q/--quiet`、`--report-json PATH` 與 `--version`。
 - `--workers 0`（預設）現在最多解析為 8 個 workers，且不超過 CPU 核心數；先前的
   單一指令碼版本會使用全部 CPU 核心。明確指定 `--workers N` 仍然照用。兩者都會再
   以轉換工作數為上限。
 - 進度輸出改變：即時進度條只在 TTY 顯示；重新導向或管線輸出只會有純文字狀態列，
   不會有歸位字元。失敗與警告輸出到標準錯誤，包含 `Failed conversions (N):` 摘要。
-- 啟動器：第 4 個位置參數現在是**清理模式**，不再是保留旗標。空白、`keep`、`1`、
-  `true` 仍保留原始檔；`delete` / `delete-originals` 與 `cleanup` 則啟用清理。
+- 啟動器：第 4 個位置參數現在是清理模式。空白、`delete` 與 `delete-originals`
+  使用預設行為（整次執行完全成功後刪除轉換後的原始檔）；`keep`、`1`、`true` 會
+  傳入 `--keep`；`cleanup` 會傳入 `--cleanup-converted`；無法辨識的值會印出警告
+  並保留原始檔。
 - 實作已移到 `webp2png` 套件。`webp_to_png_batch.py` 現在是薄型進入點，命令列
   介面相同。
 
@@ -120,13 +132,13 @@ webp_to_png_launcher.bat [輸入] [輸出|outdir] [workers] [清理模式] [進�
 | 1 | 輸入資料夾。預設為啟動器旁的 `img`，若不存在會自動建立。 |
 | 2 | 輸出資料夾、`outdir`（表示 `<輸入>_output`），或留空／省略表示就地輸出。 |
 | 3 | workers 數量。`0`（預設）最多使用 8 個 workers，且不超過 CPU 核心數；明確指定則照用，並以轉換工作數為上限。 |
-| 4 | 清理模式：空白 / `keep` / `1` / `true` 表示保留原始檔（預設）；`delete` / `delete-originals` 表示只在整次執行完全沒有失敗後刪除轉換後的原始檔（`--delete-originals`）；`cleanup` 表示即使其他檔案失敗也刪除轉換後的原始檔（`--delete-originals --cleanup-converted`）；無法辨識的值會印出警告並保留原始檔。 |
+| 4 | 清理模式：空白 / `delete` / `delete-originals` 表示在整次執行完全成功後刪除轉換後的原始檔（預設；不傳任何清理旗標）；`keep` / `1` / `true` 表示保留原始檔（`--keep`）；`cleanup` 表示即使其他檔案失敗也刪除轉換後的原始檔（`--cleanup-converted`）；無法辨識的值會印出警告並保留原始檔。 |
 | 5 | 進度條重繪間隔（秒），例如 `0.5`。 |
 | 6+ | 直接傳給 `webp_to_png_batch.py` 的額外參數，例如 `--overwrite --optimize --report-json "D:\reports\run.json"`。 |
 
 若不需要某個位置參數，可以用一對空引號（`""`）略過。例如在不設定輸出資料夾的
-情況下直接指定清理模式：
-`webp_to_png_launcher.bat "D:\photos\webp" "" 4 delete`。
+情況下保留原始檔：
+`webp_to_png_launcher.bat "D:\photos\webp" "" 4 keep`。
 
 設定環境變數 `NO_PAUSE=1` 可略過最後的暫停。把
 `webp_to_png_launcher.bat --help`（或 `-h` / `/?`）放在第一個參數，會印出簡短的
@@ -135,19 +147,20 @@ webp_to_png_launcher.bat [輸入] [輸出|outdir] [workers] [清理模式] [進�
 ### 範例
 
 轉換預設的 `img` 資料夾（可直接雙擊，或不加參數執行）。PNG 會寫在原始檔旁邊，
-且原始檔會保留（預設行為）：
+轉換成功的原始檔會在整次執行完全成功後移除（預設行為）：
 
 ```bat
 webp_to_png_launcher.bat
 ```
 
-遞迴就地轉換整個資料夾並保留原始檔：
+遞迴就地轉換整個資料夾（整次執行完全成功後會移除原始檔）：
 
 ```bat
 webp_to_png_launcher.bat "D:\photos\webp"
 ```
 
-把 UNC 資料夾轉換到自訂輸出資料夾，並使用 4 個 workers（保留原始檔）：
+把 UNC 資料夾轉換到自訂輸出資料夾，並使用 4 個 workers。除非傳入 `keep`，否則
+輸入資料夾中轉換成功的原始檔會在整次執行完全成功後移除：
 
 ```bat
 webp_to_png_launcher.bat "\\SERVER\Share\Photos\MasterFolder" "D:\example\converted_output" 4
@@ -159,13 +172,13 @@ webp_to_png_launcher.bat "\\SERVER\Share\Photos\MasterFolder" "D:\example\conver
 webp_to_png_launcher.bat "\\SERVER\Share\Photos\MasterFolder" outdir
 ```
 
-在整次執行完全沒有失敗後刪除轉換後的原始檔：
+保留原始檔：
 
 ```bat
-webp_to_png_launcher.bat "D:\photos\webp" "" 4 delete
+webp_to_png_launcher.bat "D:\photos\webp" "" 4 keep
 ```
 
-即使部分檔案失敗，也刪除所有轉換後的原始檔：
+即使部分檔案失敗，也刪除所有轉換後的原始檔（傳入 `--cleanup-converted`）：
 
 ```bat
 webp_to_png_launcher.bat "D:\photos\webp" "" 4 cleanup
@@ -202,20 +215,20 @@ py -3 -m webp2png [選項] 輸入
 | `--compress-level 0-9` | PNG 壓縮等級（0 最快，9 最小）。預設為 `6`。 |
 | `--workers N` | 同時轉換的檔案數。`0`（預設）最多解析為 8 個 workers，且不超過 CPU 核心數；明確指定則照用。實際數量會以轉換工作數為上限。必須為 0 或更大。 |
 | `--outdir` | 輸出到同層的 `<輸入資料夾>_output` 資料夾（單一檔案則為 `<主檔名>_output`）。不可與 `-o` 同時使用。 |
-| `--keep` | **已棄用**，沒有作用。原始檔預設保留。會印出棄用警告，且不可與 `--delete-originals` 或 `--cleanup-converted` 同時使用。 |
+| `--keep` | 保留原始 `.webp` 檔而不刪除。不可與 `--delete-originals` 或 `--cleanup-converted` 同時使用。 |
 | `--progress-interval S` | 兩次進度重繪之間的最短秒數。預設為 `0.1`。必須為 0 或更大。 |
-| `--delete-originals` | 轉換後刪除原始 `.webp` 檔，但只在整次執行零失敗時執行。 |
-| `--cleanup-converted` | 搭配 `--delete-originals` 使用，即使其他檔案失敗，仍刪除每個轉換成功的原始檔。必須有 `--delete-originals`。 |
+| `--delete-originals` | **已棄用**的無作用別名：原始檔預設就會被移除。會在標準錯誤輸出棄用警告。不可與 `--keep` 同時使用；可與 `--cleanup-converted` 一起使用。 |
+| `--cleanup-converted` | 即使其他檔案失敗，仍移除每個轉換成功的原始檔。可單獨使用（不需要 `--delete-originals`）。不可與 `--keep` 同時使用。 |
 | `--executor {auto,threads,processes}` | 轉換執行器。預設為 `auto`：只有一個有效 worker 時直接依序轉換，否則依批次大小選擇執行緒或行程。詳見下方「執行器」一節。 |
 | `-q`, `--quiet` | 隱藏即時進度條與每個檔案的 `OK`/`SKIP`/`DRY-RUN` 狀態列。最終摘要、失敗摘要、警告與清理結果仍會輸出。 |
 | `--report-json PATH` | 把本次執行的 JSON 報告寫到 `PATH`；會自動建立上層資料夾。 |
-| `--version` | 輸出 `webp_to_png_batch.py 2.0.0` 後結束。 |
+| `--version` | 輸出 `webp_to_png_batch.py 2.0.1` 後結束。 |
 | `-h`, `--help` | 顯示說明後結束。 |
 
 無效的選項組合與參數解析錯誤會以結束代碼 2 結束：`--outdir` 與 `-o` 同時使用、
-`--keep` 與清理旗標同時使用、使用 `--cleanup-converted` 但沒有
-`--delete-originals`、`--workers` 或 `--progress-interval` 為負數、
-`--compress-level` 超出 0-9，或無法辨識的 `--executor` 值。
+`--keep` 與 `--delete-originals` 或 `--cleanup-converted` 同時使用、
+`--workers` 或 `--progress-interval` 為負數、`--compress-level` 超出 0-9，或無法
+辨識的 `--executor` 值。
 
 ### 執行器
 
@@ -246,10 +259,11 @@ py -3 -m webp2png [選項] 輸入
 ```bat
 py -3 webp_to_png_batch.py "D:\photos\webp" -r
 py -3 webp_to_png_batch.py "D:\photos\webp" -r --workers 4
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --keep
 py -3 webp_to_png_batch.py "D:\photos\webp" -r --outdir --workers 4 --keep --progress-interval 0.5
 py -3 webp_to_png_batch.py "D:\photos\webp" -r -o "D:\photos\png" --dry-run
-py -3 webp_to_png_batch.py "D:\photos\webp" -r --delete-originals --workers 4
-py -3 webp_to_png_batch.py "D:\photos\webp" -r --delete-originals --cleanup-converted --report-json "D:\reports\webp-run.json"
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --cleanup-converted --report-json "D:\reports\webp-run.json"
+py -3 webp_to_png_batch.py "D:\photos\webp" -r --delete-originals
 py -3 webp_to_png_batch.py "D:\photos\webp\one.webp" --optimize --compress-level 9
 py -3 webp_to_png_batch.py "D:\photos\webp" -r --executor threads -q
 py -3 -m webp2png "D:\photos\webp" -r --dry-run
@@ -280,33 +294,37 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 ### 跳過與覆寫
 
 預設會跳過已存在的 PNG，且對應的 `.webp` 原始檔永遠不會被刪除。使用 `--overwrite`
-時會取代 PNG，並在啟用清理模式時讓轉換後的原始檔符合清理條件。
+時會取代 PNG，並讓轉換後的原始檔符合一般清理條件（除非使用 `--keep` 或
+`--dry-run`，否則會在整次執行完全成功後被移除）。
 
 ### 清理安全規則
 
-除非指定清理模式，否則原始檔一律保留。清理會在所有轉換完成後執行，而且只有轉換
-成功的原始檔才可能被刪除。
+轉換成功的原始 `.webp` 檔預設會在所有轉換完成後被移除，但僅限整次執行零失敗時
+（與先前的單一指令碼版本相同）。若要保留原始檔，請使用 `--keep`；若要即使其他
+檔案失敗仍移除轉換成功的原始檔，請加上 `--cleanup-converted`。只有轉換成功的
+原始檔才可能被移除。
 
 | 選項 | 報告中的 `cleanup.mode` | 會刪除的內容 |
 | --- | --- | --- |
-| 無（預設）或 `--keep` | `none` | 不刪除任何東西 |
-| `--delete-originals` | `on-success` | 轉換成功的原始檔，且僅限整次執行零失敗時 |
-| `--delete-originals --cleanup-converted` | `converted-only` | 轉換成功的原始檔，即使其他檔案失敗 |
+| 無（預設），或 `--delete-originals`（已棄用的無作用別名） | `on-success` | 轉換成功的原始檔，且僅限整次執行零失敗時 |
+| `--cleanup-converted`（可搭配或不搭配 `--delete-originals`） | `converted-only` | 轉換成功的原始檔，即使其他檔案失敗 |
+| `--keep` | `none` | 不刪除任何東西 |
 | 以上任一項加上 `--dry-run` | `none` | 不刪除任何東西（也不會寫入 PNG） |
 
 - 被跳過或轉換失敗的原始檔永遠不會被刪除。
-- 只使用 `--delete-originals` 時，只要有一個轉換失敗，整次執行就不會刪除任何原始
-  檔。若同時使用 `--cleanup-converted`，即使其他檔案失敗，仍會刪除轉換成功的原始
-  檔。
+- 使用預設策略時，只要有一個轉換失敗，整次執行就不會移除任何原始檔。使用
+  `--cleanup-converted` 時，即使其他檔案失敗，仍會移除轉換成功的原始檔。
 - 移除原始檔後，輸入資料夾內因移除而變空的上一層資料夾也會被移除。輸入根資料夾
-  本身永遠不會被移除。
+  本身永遠不會被移除。這也適用於單一檔案輸入：原始檔可以被移除，但其所在資料夾
+  不會被移除。
 - `--dry-run` 不會刪除任何東西。
 - 若移除原始檔失敗，會把
   `ERROR: Failed to remove source file: <路徑> (<錯誤>)` 印到標準錯誤，仍會回報
   清理結果，並以結束代碼 1 結束。
-- 因失敗而略過清理時會輸出
-  `Original sources not removed because conversion had failures.`。實際執行清理時
-  會輸出
+- 清理訊息：試運行會輸出 `Dry run: original source removal skipped.`；`--keep`
+  會輸出 `Original sources kept because --keep was provided.`；預設策略因失敗而
+  略過移除時會輸出 `Original sources not removed because conversion had failures.`。
+  實際執行清理時會輸出
   `Source cleanup result: removed_webp=..., removed_empty_dirs=..., failed=...`
   （若沒有可移除的轉換成功原始檔，則輸出
   `No converted source files to remove.`）。資料夾輸入另外會輸出
@@ -316,9 +334,9 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 
 `--dry-run` 會以 `DRY-RUN: <原始檔> -> <目標>` 回報每個原始檔，不寫入 PNG，也不
 刪除任何東西。最終輸出為 `Done. converted=0, skipped=..., failed=...`，接著是
-`Dry run: N file(s) would be converted.`。若同時使用 `--delete-originals`，也會
-輸出 `Dry run: original source removal skipped.`。試運行的 JSON 報告中，清理模式
-為 `none`。
+`Dry run: N file(s) would be converted.`。也會輸出
+`Dry run: original source removal skipped.`。試運行的 JSON 報告中，清理模式為
+`none`。
 
 ### 進度與輸出串流
 
@@ -382,7 +400,7 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 
 | 欄位 | 型別 | 說明 |
 | --- | --- | --- |
-| `version` | string | 本版本的 `"2.0.0"`。 |
+| `version` | string | 本版本的 `"2.0.1"`。 |
 | `started_at`, `finished_at` | string | 含 UTC 時差的 ISO 8601 當地時間，例如 `2026-12-16T10:00:00.123456+08:00`。 |
 | `input` | string | 命令列上指定的輸入路徑。 |
 | `output` | string 或 `null` | 實際生效的輸出路徑（包含 `--outdir` 推導出的路徑）；就地輸出時為 `null`。 |
@@ -396,10 +414,10 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 
 `cleanup` 的細節：
 
-- `mode` 是清理**策略**，不代表實際是否刪除了檔案：停用清理時為 `"none"`（預設、
-  `--keep`，或任何 `--dry-run`）；使用 `--delete-originals` 時為 `"on-success"`
-  （即使執行有失敗而未刪除任何檔案也一樣）；使用
-  `--delete-originals --cleanup-converted` 時為 `"converted-only"`。
+- `mode` 是清理**策略**，不代表實際是否刪除了檔案：預設為 `"on-success"`（即使
+  執行有失敗而未刪除任何檔案，或提供了無作用的 `--delete-originals`，也一樣）；
+  使用 `--cleanup-converted` 時為 `"converted-only"`（可搭配或不搭配
+  `--delete-originals`）；使用 `--keep` 或任何 `--dry-run` 時為 `"none"`。
 - `removed_sources` 只列出實際被移除的原始檔。
 - `removed_empty_dirs` 是被移除的空資料夾數量。
 - `failed` 列出無法移除之原始檔的 `{"path", "error"}` 項目。
@@ -408,11 +426,11 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 `cleanup.removed_sources` 與 `cleanup.failed` 依路徑排序。路徑使用作業系統原生的
 分隔符號（Windows 為 `\`）。
 
-報告範例（`--delete-originals`，一個檔案轉換成功，另一個 PNG 因已存在而被跳過）：
+報告範例（預設清理，一個檔案轉換成功，另一個 PNG 因已存在而被跳過）：
 
 ```json
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "started_at": "2026-12-16T10:00:00.123456+08:00",
   "finished_at": "2026-12-16T10:00:02.456789+08:00",
   "input": "D:\\photos\\webp",

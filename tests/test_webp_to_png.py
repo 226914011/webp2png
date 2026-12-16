@@ -119,7 +119,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--workers",
             "2",
             "--progress-interval",
@@ -140,7 +139,7 @@ class ConverterTests(CliTestBase):
         self.assertIn("converted=2", result.stdout)
         self.assertIn("removed_webp=2", result.stdout)
 
-    def test_default_keeps_originals(self):
+    def test_default_removes_originals_after_success(self):
         root = self.tmp / "images"
         make_webp(root / "a.webp")
 
@@ -149,11 +148,12 @@ class ConverterTests(CliTestBase):
         )
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue((root / "a.webp").exists())
+        self.assertFalse((root / "a.webp").exists())
         self.assertTrue((root / "a.png").exists())
         self.assertIn("converted=1", result.stdout)
-        self.assertIn("Originals kept by default", result.stdout)
-        self.assertNotIn("removed_webp", result.stdout)
+        self.assertIn("removed_webp=1", result.stdout)
+        self.assertNotIn("Originals kept by default", result.stdout)
+        self.assertNotIn("WARNING: --delete-originals", result.stderr)
 
     def test_skipped_source_is_not_removed(self):
         root = self.tmp / "images"
@@ -164,7 +164,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--workers",
             "1",
             "--progress-interval",
@@ -179,7 +178,7 @@ class ConverterTests(CliTestBase):
         self.assertIn("skipped=1", result.stdout)
         self.assertIn("removed_webp=1", result.stdout)
 
-    def test_keep_preserves_originals_and_is_deprecated(self):
+    def test_keep_preserves_originals_without_warning(self):
         root = self.tmp / "images"
         make_webp(root / "a.webp")
 
@@ -190,8 +189,11 @@ class ConverterTests(CliTestBase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((root / "a.webp").exists())
         self.assertTrue((root / "a.png").exists())
-        self.assertIn("deprecated", result.stderr.lower())
-        self.assertIn("Originals kept", result.stdout)
+        self.assertIn(
+            "Original sources kept because --keep was provided.", result.stdout
+        )
+        self.assertNotIn("deprecated", (result.stdout + result.stderr).lower())
+        self.assertNotIn("WARNING", result.stderr)
 
     def test_keep_conflicts_with_cleanup_flags(self):
         source = self.tmp / "one.webp"
@@ -207,17 +209,24 @@ class ConverterTests(CliTestBase):
                 self.assertTrue(source.exists())
                 self.assertFalse((self.tmp / "one.png").exists())
 
-    def test_cleanup_converted_requires_delete_originals(self):
+    def test_cleanup_converted_works_standalone(self):
         source = self.tmp / "one.webp"
         make_webp(source)
 
-        result = run_cli(source, "--workers", "1", "--cleanup-converted")
+        result = run_cli(
+            source,
+            "--workers",
+            "1",
+            "--cleanup-converted",
+            "--progress-interval",
+            "0",
+        )
 
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("--cleanup-converted", result.stderr)
-        self.assertIn("--delete-originals", result.stderr)
-        self.assertTrue(source.exists())
-        self.assertFalse((self.tmp / "one.png").exists())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(source.exists())
+        self.assertTrue((self.tmp / "one.png").exists())
+        self.assertIn("converted=1", result.stdout)
+        self.assertIn("removed_webp=1", result.stdout)
 
     def test_outdir_mode(self):
         root = self.tmp / "images"
@@ -227,7 +236,6 @@ class ConverterTests(CliTestBase):
             root,
             "-r",
             "--outdir",
-            "--delete-originals",
             "--workers",
             "1",
             "--progress-interval",
@@ -256,6 +264,8 @@ class ConverterTests(CliTestBase):
         self.assertFalse((root / "a.png").exists())
         self.assertIn("Dry run", result.stdout)
         self.assertIn("DRY-RUN:", result.stdout)
+        self.assertIn("Dry run: original source removal skipped.", result.stdout)
+        self.assertNotIn("removed_webp", result.stdout)
 
     def test_dry_run_with_delete_originals_removes_nothing(self):
         root = self.tmp / "images"
@@ -278,6 +288,11 @@ class ConverterTests(CliTestBase):
         self.assertIn("Dry run: 1 file(s) would be converted.", result.stdout)
         self.assertIn("original source removal skipped", result.stdout)
         self.assertNotIn("removed_webp", result.stdout)
+        self.assertIn(
+            "WARNING: --delete-originals is deprecated; originals are removed "
+            "by default.",
+            result.stderr,
+        )
 
     def test_failure_keeps_all_sources(self):
         root = self.tmp / "images"
@@ -294,11 +309,15 @@ class ConverterTests(CliTestBase):
         self.assertTrue((root / "good.webp").exists())
         self.assertTrue((root / "bad.webp").exists())
         self.assertIn("failed=1", result.stdout)
+        self.assertIn(
+            "Original sources not removed because conversion had failures.",
+            result.stdout,
+        )
         self.assertIn("FAIL:", result.stderr)
         self.assertIn("Failed conversions (1):", result.stderr)
         self.assertIn("bad.webp", result.stderr)
 
-    def test_failure_with_delete_originals_skips_cleanup(self):
+    def test_delete_originals_failure_keeps_originals_and_warns(self):
         root = self.tmp / "images"
         make_webp(root / "good.webp")
         (root / "bad.webp").write_bytes(b"not a webp file")
@@ -319,6 +338,11 @@ class ConverterTests(CliTestBase):
         self.assertTrue((root / "bad.webp").exists())
         self.assertIn("not removed because conversion had failures", result.stdout)
         self.assertNotIn("removed_webp", result.stdout)
+        self.assertIn(
+            "WARNING: --delete-originals is deprecated; originals are removed "
+            "by default.",
+            result.stderr,
+        )
 
     def test_cleanup_converted_removes_success_on_partial_failure(self):
         root = self.tmp / "images"
@@ -330,7 +354,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--cleanup-converted",
             "--workers",
             "1",
@@ -352,6 +375,95 @@ class ConverterTests(CliTestBase):
         self.assertIn("Failed conversions (1):", result.stderr)
         self.assertIn("bad.webp", result.stderr)
 
+    def test_delete_originals_success_deletes_and_warns_even_with_quiet(self):
+        root = self.tmp / "images"
+        make_webp(root / "a.webp")
+
+        result = run_cli(
+            root,
+            "-r",
+            "--delete-originals",
+            "-q",
+            "--workers",
+            "1",
+            "--progress-interval",
+            "0",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((root / "a.webp").exists())
+        self.assertTrue((root / "a.png").exists())
+        self.assertIn("removed_webp=1", result.stdout)
+        self.assertIn(
+            "WARNING: --delete-originals is deprecated; originals are removed "
+            "by default.",
+            result.stderr,
+        )
+
+    def test_delete_originals_with_cleanup_converted_is_allowed(self):
+        root = self.tmp / "images"
+        make_webp(root / "good.webp")
+        (root / "bad.webp").write_bytes(b"not a webp file")
+
+        result = run_cli(
+            root,
+            "-r",
+            "--delete-originals",
+            "--cleanup-converted",
+            "--workers",
+            "1",
+            "--progress-interval",
+            "0",
+        )
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertFalse((root / "good.webp").exists())
+        self.assertTrue((root / "good.png").exists())
+        self.assertTrue((root / "bad.webp").exists())
+        self.assertIn("removed_webp=1", result.stdout)
+        self.assertIn(
+            "WARNING: --delete-originals is deprecated; originals are removed "
+            "by default.",
+            result.stderr,
+        )
+
+    def test_all_skipped_prints_no_converted_sources_message(self):
+        root = self.tmp / "images"
+        make_webp(root / "a.webp")
+        (root / "a.png").write_bytes(b"existing")
+
+        result = run_cli(
+            root, "-r", "--workers", "1", "--progress-interval", "0"
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((root / "a.webp").exists())
+        self.assertEqual((root / "a.png").read_bytes(), b"existing")
+        self.assertIn("skipped=1", result.stdout)
+        self.assertIn("No converted source files to remove.", result.stdout)
+        self.assertNotIn("removed_webp", result.stdout)
+
+    def test_single_file_default_output_removes_source(self):
+        source = self.tmp / "one.webp"
+        make_webp(source)
+        target = self.tmp / "out" / "result.png"
+
+        result = run_cli(
+            source,
+            "-o",
+            target,
+            "--workers",
+            "1",
+            "--progress-interval",
+            "0",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(target.exists())
+        self.assertFalse(source.exists())
+        self.assertIn("converted=1", result.stdout)
+        self.assertIn("removed_webp=1", result.stdout)
+
     def test_quiet_suppresses_status_but_keeps_summary(self):
         root = self.tmp / "images"
         make_webp(root / "a.webp")
@@ -364,7 +476,7 @@ class ConverterTests(CliTestBase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue((root / "a.png").exists())
-        self.assertTrue((root / "a.webp").exists())
+        self.assertFalse((root / "a.webp").exists())
         self.assertTrue((root / "b.webp").exists())
         self.assertEqual((root / "b.png").read_bytes(), b"existing")
         self.assertIn(
@@ -375,7 +487,9 @@ class ConverterTests(CliTestBase):
         self.assertNotIn("DRY-RUN", result.stdout)
         self.assertNotIn(" f/s", result.stdout)
         self.assertNotIn("\r", result.stdout)
-        self.assertIn("Originals kept by default", result.stdout)
+        self.assertIn("Source cleanup result", result.stdout)
+        self.assertIn("removed_webp=1", result.stdout)
+        self.assertNotIn("Originals kept by default", result.stdout)
 
     def test_quiet_failure_goes_to_stderr(self):
         root = self.tmp / "images"
@@ -386,6 +500,7 @@ class ConverterTests(CliTestBase):
 
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertTrue((root / "good.png").exists())
+        self.assertTrue((root / "good.webp").exists())
         self.assertIn("failed=1", result.stdout)
         self.assertNotIn("OK:", result.stdout)
         self.assertNotIn("OK:", result.stderr)
@@ -409,6 +524,7 @@ class ConverterTests(CliTestBase):
         self.assertNotIn("OK:", result.stdout)
         self.assertNotIn("SKIP", result.stdout)
         self.assertNotIn("\r", result.stdout)
+        self.assertIn("Dry run: original source removal skipped.", result.stdout)
 
     def test_non_tty_output_has_no_carriage_returns(self):
         root = self.tmp / "images"
@@ -418,7 +534,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--workers",
             "2",
             "--progress-interval",
@@ -457,7 +572,6 @@ class ConverterTests(CliTestBase):
                     "-r",
                     "--executor",
                     mode,
-                    "--delete-originals",
                     "--workers",
                     "2",
                     "--progress-interval",
@@ -487,7 +601,7 @@ class ConverterTests(CliTestBase):
         result = run_cli("--version")
 
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.0\n")
+        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.1\n")
 
     def test_help_documents_cli_options(self):
         result = run_cli("--help")
@@ -514,9 +628,12 @@ class ConverterTests(CliTestBase):
             "processes",
             "auto",
             "deprecated",
-            "kept by default",
+            "removed by default",
+            "Pass --keep to keep original sources.",
         ):
             self.assertIn(token, result.stdout)
+        self.assertNotIn("kept by default", result.stdout)
+        self.assertNotIn("requires --delete-originals", result.stdout)
 
     def test_help_wording_for_workers_executor_and_outdir(self):
         result = run_cli("--help")
@@ -539,6 +656,38 @@ class ConverterTests(CliTestBase):
             text,
         )
 
+    def test_help_cleanup_policy_wording(self):
+        result = run_cli("--help")
+        text = " ".join(result.stdout.split())
+
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn("requires --delete-originals", text)
+        self.assertNotIn("kept by default", text)
+        self.assertNotIn("--keep is deprecated", text)
+        self.assertIn(
+            "Originals are removed by default after a fully successful run.",
+            text,
+        )
+        self.assertIn("Pass --keep to keep original sources.", text)
+        self.assertIn(
+            "--cleanup-converted removes successfully converted sources even "
+            "when other files fail.",
+            text,
+        )
+        self.assertIn(
+            "--delete-originals is deprecated because originals are deleted "
+            "by default.",
+            text,
+        )
+        self.assertIn(
+            "Keep original .webp sources instead of removing them after "
+            "conversion.",
+            text,
+        )
+        self.assertIn(
+            "Accepted for backward compatibility as a no-op", text
+        )
+
     def test_report_json_with_failure_and_converted_cleanup(self):
         root = self.tmp / "images"
         make_webp(root / "good.webp")
@@ -550,7 +699,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--cleanup-converted",
             "--workers",
             "1",
@@ -565,7 +713,7 @@ class ConverterTests(CliTestBase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertTrue(report_path.exists())
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(report["version"], "2.0.0")
+        self.assertEqual(report["version"], "2.0.1")
         for key in ("started_at", "finished_at"):
             parsed = datetime.datetime.fromisoformat(report[key])
             self.assertIsNotNone(parsed.tzinfo)
@@ -660,6 +808,7 @@ class ConverterTests(CliTestBase):
         self.assertFalse((derived / "a.png").exists())
         self.assertEqual((derived / "b.png").read_bytes(), b"existing")
         report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["version"], "2.0.1")
         self.assertEqual(report["output"], str(derived))
         self.assertTrue(report["options"]["dry_run"])
         self.assertEqual(
@@ -701,6 +850,11 @@ class ConverterTests(CliTestBase):
                 "failed": [],
             },
         )
+        self.assertIn(
+            "WARNING: --delete-originals is deprecated; originals are removed "
+            "by default.",
+            result.stderr,
+        )
 
     def test_report_json_on_success_cleanup_mode(self):
         root = self.tmp / "images"
@@ -710,7 +864,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--workers",
             "1",
             "--report-json",
@@ -721,6 +874,7 @@ class ConverterTests(CliTestBase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["version"], "2.0.1")
         self.assertEqual(report["cleanup"]["mode"], "on-success")
         self.assertEqual(
             report["cleanup"]["removed_sources"],
@@ -731,6 +885,65 @@ class ConverterTests(CliTestBase):
         self.assertFalse((root / "nested" / "a.webp").exists())
         self.assertTrue((root / "nested" / "a.png").exists())
         self.assertTrue(root.is_dir())
+
+    def test_report_json_keep_mode_none(self):
+        root = self.tmp / "images_keep"
+        make_webp(root / "a.webp")
+        report_path = self.tmp / "run_keep.json"
+
+        result = run_cli(
+            root,
+            "-r",
+            "--keep",
+            "--workers",
+            "1",
+            "--report-json",
+            report_path,
+            "--progress-interval",
+            "0",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((root / "a.webp").exists())
+        self.assertTrue((root / "a.png").exists())
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(
+            report["cleanup"],
+            {
+                "mode": "none",
+                "removed_sources": [],
+                "removed_empty_dirs": 0,
+                "failed": [],
+            },
+        )
+
+    def test_report_json_default_failure_mode_on_success(self):
+        root = self.tmp / "images_fail"
+        make_webp(root / "good.webp")
+        (root / "bad.webp").write_bytes(b"not a webp file")
+        report_path = self.tmp / "run_fail.json"
+
+        result = run_cli(
+            root,
+            "-r",
+            "--workers",
+            "1",
+            "--report-json",
+            report_path,
+            "--progress-interval",
+            "0",
+        )
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue((root / "good.webp").exists())
+        self.assertTrue((root / "bad.webp").exists())
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(report["cleanup"]["mode"], "on-success")
+        self.assertEqual(report["cleanup"]["removed_sources"], [])
+        self.assertEqual(report["cleanup"]["removed_empty_dirs"], 0)
+        self.assertEqual(report["cleanup"]["failed"], [])
 
     def test_report_json_write_failure_exit_code_1(self):
         source = self.tmp / "one.webp"
@@ -766,7 +979,6 @@ class ConverterTests(CliTestBase):
                 args = [
                     root,
                     "-r",
-                    "--delete-originals",
                     "--workers",
                     "1",
                     "--progress-interval",
@@ -855,7 +1067,6 @@ class ConverterTests(CliTestBase):
         result = run_cli(
             root,
             "-r",
-            "--delete-originals",
             "--workers",
             "1",
             "--progress-interval",
@@ -943,7 +1154,6 @@ class ConverterTests(CliTestBase):
                     root,
                     "--workers",
                     "1",
-                    "--delete-originals",
                     "--report-json",
                     report,
                     "--progress-interval",
@@ -972,6 +1182,7 @@ class ConverterTests(CliTestBase):
                     root,
                     "--workers",
                     "1",
+                    "--keep",
                     "--report-json",
                     report,
                     "--progress-interval",
@@ -1076,7 +1287,7 @@ class ConverterTests(CliTestBase):
         self.assertFalse(report2.exists())
         self.assertEqual(derived.read_bytes(), b"occupied")
 
-    def test_overwrite_replaces_existing_png_and_cleans_up_only_with_flag(self):
+    def test_overwrite_replaces_existing_png_and_respects_keep(self):
         root = self.tmp / "images"
         make_webp(root / "a.webp", "RGBA", (255, 0, 0, 128))
         (root / "a.png").write_bytes(b"old data")
@@ -1086,17 +1297,20 @@ class ConverterTests(CliTestBase):
         )
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertTrue((root / "a.webp").exists())
+        self.assertFalse((root / "a.webp").exists())
         self.assertNotEqual((root / "a.png").read_bytes(), b"old data")
         with Image.open(str(root / "a.png")) as img:
             self.assertEqual(img.mode, "RGBA")
 
-        (root / "a.png").write_bytes(b"old data again")
+        keep_root = self.tmp / "images_keep"
+        make_webp(keep_root / "a.webp", "RGBA", (255, 0, 0, 128))
+        (keep_root / "a.png").write_bytes(b"old data")
+
         result = run_cli(
-            root,
+            keep_root,
             "-r",
             "--overwrite",
-            "--delete-originals",
+            "--keep",
             "--workers",
             "1",
             "--progress-interval",
@@ -1104,9 +1318,9 @@ class ConverterTests(CliTestBase):
         )
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertFalse((root / "a.webp").exists())
-        self.assertNotEqual((root / "a.png").read_bytes(), b"old data again")
-        with Image.open(str(root / "a.png")) as img:
+        self.assertTrue((keep_root / "a.webp").exists())
+        self.assertNotEqual((keep_root / "a.png").read_bytes(), b"old data")
+        with Image.open(str(keep_root / "a.png")) as img:
             self.assertEqual(img.mode, "RGBA")
 
     def test_single_file_outdir_produces_stem_output_folder(self):
@@ -1120,8 +1334,9 @@ class ConverterTests(CliTestBase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         target = self.tmp / "photo_output" / "photo.png"
         self.assertTrue(target.exists())
-        self.assertTrue(source.exists())
+        self.assertFalse(source.exists())
         self.assertIn("converted=1", result.stdout)
+        self.assertIn("removed_webp=1", result.stdout)
 
     def test_usage_errors_exit_2_without_report(self):
         source = self.tmp / "one.webp"
@@ -1166,7 +1381,7 @@ class ConverterTests(CliTestBase):
         result = run_cli("--version", "--report-json", version_report)
 
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.0\n")
+        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.1\n")
         self.assertFalse(version_report.exists())
 
     def test_cli_cleanup_failure_returns_1_and_report_records_failure(self):
@@ -1189,7 +1404,6 @@ class ConverterTests(CliTestBase):
                     root,
                     "--workers",
                     "1",
-                    "--delete-originals",
                     "--report-json",
                     report,
                     "--progress-interval",
@@ -1336,15 +1550,21 @@ class CleanupHelperTests(unittest.TestCase):
         return path
 
     def test_determine_cleanup_mode(self):
-        self.assertEqual(determine_cleanup_mode(False, False, False), "none")
-        self.assertEqual(determine_cleanup_mode(False, True, False), "none")
-        self.assertEqual(determine_cleanup_mode(True, False, False), "on-success")
+        # Arguments: (keep, cleanup_converted, dry_run)
         self.assertEqual(
-            determine_cleanup_mode(True, True, False), "converted-only"
+            determine_cleanup_mode(False, False, False), "on-success"
         )
+        self.assertEqual(
+            determine_cleanup_mode(False, True, False), "converted-only"
+        )
+        self.assertEqual(determine_cleanup_mode(True, False, False), "none")
+        self.assertEqual(
+            determine_cleanup_mode(True, True, False), "none"
+        )
+        self.assertEqual(determine_cleanup_mode(False, False, True), "none")
+        self.assertEqual(determine_cleanup_mode(False, True, True), "none")
         self.assertEqual(determine_cleanup_mode(True, False, True), "none")
         self.assertEqual(determine_cleanup_mode(True, True, True), "none")
-        self.assertEqual(determine_cleanup_mode(False, False, True), "none")
 
     def test_remove_empty_ancestors_deepest_first(self):
         root = self.tmp / "images"
@@ -1384,6 +1604,21 @@ class CleanupHelperTests(unittest.TestCase):
         self.assertEqual(result.mode, "on-success")
         self.assertEqual(result.removed_sources, [])
         self.assertEqual(result.removed_empty_dirs, 0)
+        self.assertEqual(result.failed, [])
+
+    def test_cleanup_converted_only_removes_with_failures(self):
+        root = self.tmp / "images"
+        source = self._touch(root / "good.webp")
+        remaining = self._touch(root / "keep.webp")
+
+        result = cleanup_originals(
+            root, [source], mode="converted-only", has_failures=True
+        )
+
+        self.assertFalse(source.exists())
+        self.assertTrue(remaining.exists())
+        self.assertEqual(result.mode, "converted-only")
+        self.assertEqual(result.removed_sources, [source])
         self.assertEqual(result.failed, [])
 
     def test_cleanup_removes_sources_and_empty_dirs(self):

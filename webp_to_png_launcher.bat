@@ -8,16 +8,16 @@ rem   1: input folder (default: "img" next to this launcher, created if missing)
 rem   2: output folder, "outdir", or empty for in-place conversion
 rem   3: workers (0 = up to 8 workers, never more than the CPU count)
 rem   4: cleanup mode (case-insensitive):
-rem        keep (default; also empty, 1, true)
-rem            keep original .webp files; no delete flag is passed
-rem        delete / delete-originals
-rem            pass --delete-originals; converted sources are removed only when
-rem            the whole run has zero failures
+rem        empty (default), delete, delete-originals
+rem            no cleanup flag is passed; Python deletes converted originals
+rem            after a fully successful run
+rem        keep, 1, true
+rem            pass --keep; original .webp files are kept
 rem        cleanup
-rem            pass --delete-originals --cleanup-converted; converted sources are
-rem            removed even when other files failed
+rem            pass --cleanup-converted; converted originals are removed even
+rem            when other files failed
 rem        anything else
-rem            print a warning and keep originals
+rem            print a warning and pass --keep so originals are kept
 rem   5: progress interval in seconds
 rem   6+: extra arguments forwarded to webp_to_png_batch.py
 rem
@@ -77,26 +77,29 @@ goto :workers_done
 echo Warning: ignoring invalid workers value "%WORKERS%".
 :workers_done
 
-rem Resolve the cleanup mode. Originals are kept by default, so no flag is
-rem passed for the default mode (--keep is deprecated and would warn).
+rem Resolve the cleanup mode. Deleting converted originals after a fully
+rem successful run is the Python default, so the default/delete modes pass no
+rem cleanup flag. Keeping originals (including unknown modes, as a safety
+rem net) must pass --keep explicitly.
 set "CLEANUP_ARG="
-set "CLEANUP_MODE_TEXT=Keep originals (default)"
+set "CLEANUP_MODE_TEXT=Delete converted originals after a fully successful run (default)"
 if not defined CLEANUP_INPUT goto :cleanup_done
-if /I "%CLEANUP_INPUT%"=="keep" goto :cleanup_done
-if /I "%CLEANUP_INPUT%"=="1" goto :cleanup_done
-if /I "%CLEANUP_INPUT%"=="true" goto :cleanup_done
-if /I "%CLEANUP_INPUT%"=="delete" goto :cleanup_delete
-if /I "%CLEANUP_INPUT%"=="delete-originals" goto :cleanup_delete
+if /I "%CLEANUP_INPUT%"=="delete" goto :cleanup_done
+if /I "%CLEANUP_INPUT%"=="delete-originals" goto :cleanup_done
+if /I "%CLEANUP_INPUT%"=="keep" goto :cleanup_keep
+if /I "%CLEANUP_INPUT%"=="1" goto :cleanup_keep
+if /I "%CLEANUP_INPUT%"=="true" goto :cleanup_keep
 if /I "%CLEANUP_INPUT%"=="cleanup" goto :cleanup_all
 echo Warning: unknown cleanup mode "%CLEANUP_INPUT%"; original WebP files will be kept.
+set "CLEANUP_ARG=--keep"
 set "CLEANUP_MODE_TEXT=Keep originals (unrecognized cleanup mode ignored)"
 goto :cleanup_done
-:cleanup_delete
-set "CLEANUP_ARG=--delete-originals"
-set "CLEANUP_MODE_TEXT=Delete converted originals after a fully successful run"
+:cleanup_keep
+set "CLEANUP_ARG=--keep"
+set "CLEANUP_MODE_TEXT=Keep originals"
 goto :cleanup_done
 :cleanup_all
-set "CLEANUP_ARG=--delete-originals --cleanup-converted"
+set "CLEANUP_ARG=--cleanup-converted"
 set "CLEANUP_MODE_TEXT=Delete converted originals even when other files fail"
 :cleanup_done
 
@@ -157,10 +160,11 @@ echo Positional arguments:
 echo   1  input folder (default: "img" next to this launcher)
 echo   2  output folder, "outdir", or empty for in-place conversion
 echo   3  workers (0 = up to 8 workers, never more than the CPU count)
-echo   4  cleanup mode:
-echo        keep    - keep original .webp files (default; also empty, 1, true)
-echo        delete  - delete converted originals after a fully successful run
-echo        cleanup - delete converted originals even when other files fail
+echo   4  cleanup mode (case-insensitive):
+echo        empty/delete - delete converted originals after a fully successful run (default)
+echo        keep/1/true  - keep original .webp files
+echo        cleanup      - delete converted originals even when other files fail
+echo        anything else - warning; keep originals
 echo   5  progress interval in seconds
 echo   6+ extra arguments forwarded to webp_to_png_batch.py
 echo.

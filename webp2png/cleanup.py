@@ -17,11 +17,11 @@ class CleanupResult(NamedTuple):
 
 
 def determine_cleanup_mode(
-    delete_originals: bool,
+    keep: bool,
     cleanup_converted: bool,
     dry_run: bool,
 ) -> str:
-    if dry_run or not delete_originals:
+    if dry_run or keep:
         return "none"
     if cleanup_converted:
         return "converted-only"
