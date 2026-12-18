@@ -601,7 +601,7 @@ class ConverterTests(CliTestBase):
         result = run_cli("--version")
 
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.1\n")
+        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.2\n")
 
     def test_help_documents_cli_options(self):
         result = run_cli("--help")
@@ -713,7 +713,7 @@ class ConverterTests(CliTestBase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertTrue(report_path.exists())
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(report["version"], "2.0.2")
         for key in ("started_at", "finished_at"):
             parsed = datetime.datetime.fromisoformat(report[key])
             self.assertIsNotNone(parsed.tzinfo)
@@ -808,7 +808,7 @@ class ConverterTests(CliTestBase):
         self.assertFalse((derived / "a.png").exists())
         self.assertEqual((derived / "b.png").read_bytes(), b"existing")
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(report["version"], "2.0.2")
         self.assertEqual(report["output"], str(derived))
         self.assertTrue(report["options"]["dry_run"])
         self.assertEqual(
@@ -874,7 +874,7 @@ class ConverterTests(CliTestBase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(report["version"], "2.0.2")
         self.assertEqual(report["cleanup"]["mode"], "on-success")
         self.assertEqual(
             report["cleanup"]["removed_sources"],
@@ -907,7 +907,7 @@ class ConverterTests(CliTestBase):
         self.assertTrue((root / "a.webp").exists())
         self.assertTrue((root / "a.png").exists())
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(report["version"], "2.0.2")
         self.assertEqual(
             report["cleanup"],
             {
@@ -939,7 +939,7 @@ class ConverterTests(CliTestBase):
         self.assertTrue((root / "good.webp").exists())
         self.assertTrue((root / "bad.webp").exists())
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        self.assertEqual(report["version"], "2.0.1")
+        self.assertEqual(report["version"], "2.0.2")
         self.assertEqual(report["cleanup"]["mode"], "on-success")
         self.assertEqual(report["cleanup"]["removed_sources"], [])
         self.assertEqual(report["cleanup"]["removed_empty_dirs"], 0)
@@ -1381,7 +1381,7 @@ class ConverterTests(CliTestBase):
         result = run_cli("--version", "--report-json", version_report)
 
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.1\n")
+        self.assertEqual(result.stdout, "webp_to_png_batch.py 2.0.2\n")
         self.assertFalse(version_report.exists())
 
     def test_cli_cleanup_failure_returns_1_and_report_records_failure(self):

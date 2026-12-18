@@ -8,17 +8,26 @@ jobs:
   test:
     name: Python ${{ matrix.python-version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
         python-version: ["3.8", "3.10", "3.12"]
+        exclude:
+          - os: ubuntu-latest
+            python-version: "3.8"
+        include:
+          # ubuntu-latest currently has no Python 3.8 build; use the older
+          # Ubuntu release for the Python 3.8 coverage instead.
+          - os: ubuntu-22.04
+            python-version: "3.8"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
 

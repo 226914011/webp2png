@@ -7,6 +7,39 @@ Traditional Chinese. This project follows [Semantic Versioning](https://semver.o
 
 No changes yet.
 
+## 2.0.2 - 2026-12-19
+
+### English
+
+**Fixed**
+
+- Windows launcher tests failed on GitHub Actions because the launcher selected
+  the runner's `py -3` installation, which did not have Pillow installed, instead
+  of the Python version selected by the workflow. The launcher now honours a new
+  `WEBP2PNG_PYTHON` environment variable (full path to a `python.exe`; the
+  default choice of `py -3` then `python` is unchanged), and the launcher tests
+  pin it to the interpreter running the test suite.
+- CI: the Python 3.8 job now uses `ubuntu-22.04` because `ubuntu-latest` no
+  longer provides Python 3.8 builds; `actions/checkout` and
+  `actions/setup-python` were updated to v7. The launcher help and comments
+  mention `WEBP2PNG_PYTHON`.
+- Version bump to 2.0.2: `--version` prints `webp_to_png_batch.py 2.0.2`, and
+  the JSON report `version` is `"2.0.2"`.
+
+### 繁體中文
+
+**修正**
+
+- Windows 啟動器測試在 GitHub Actions 上失敗，原因是啟動器選用了 runner 預裝的
+  `py -3`（未安裝 Pillow），而非 workflow 選定的 Python 版本。啟動器現在支援新的
+  `WEBP2PNG_PYTHON` 環境變數（指向 `python.exe` 的完整路徑；未設定時仍沿用先找
+  `py -3`、再找 `python` 的預設行為），啟動器測試則固定使用執行測試的直譯器。
+- CI：Python 3.8 工作改用 `ubuntu-22.04`，因為 `ubuntu-latest` 已不提供 Python
+  3.8 的安裝版本；`actions/checkout` 與 `actions/setup-python` 升級至 v7。啟動器
+  說明與註解也補上 `WEBP2PNG_PYTHON`。
+- 版本更新為 2.0.2：`--version` 輸出 `webp_to_png_batch.py 2.0.2`，JSON 報告的
+  `version` 為 `"2.0.2"`。
+
 ## 2.0.1 - 2026-12-16
 
 ### English

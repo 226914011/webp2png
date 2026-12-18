@@ -21,7 +21,9 @@ rem            print a warning and pass --keep so originals are kept
 rem   5: progress interval in seconds
 rem   6+: extra arguments forwarded to webp_to_png_batch.py
 rem
-rem Environment variable NO_PAUSE=1 skips the final pause.
+rem Environment variables:
+rem   NO_PAUSE=1         skips the final pause
+rem   WEBP2PNG_PYTHON    full path to a python.exe to use instead of py/python
 rem Run with -h or --help to print a short usage summary.
 
 set "SCRIPT_DIR=%~dp0"
@@ -60,10 +62,23 @@ shift
 goto :collect_extra
 :extra_collected
 
-rem Prefer the Windows Python launcher, fall back to python on PATH.
-set "PY_CMD=py -3"
+rem Choose the Python interpreter. WEBP2PNG_PYTHON may point to a specific
+rem python.exe (for example a virtual environment); otherwise prefer the
+rem Windows py launcher and fall back to python on PATH.
+set "PY_EXE="
+set "PY_ARGS="
+if defined WEBP2PNG_PYTHON goto :python_override
 where py >nul 2>nul
-if errorlevel 1 set "PY_CMD=python"
+if not errorlevel 1 goto :python_py
+set "PY_EXE=python"
+goto :python_done
+:python_py
+set "PY_EXE=py"
+set "PY_ARGS=-3"
+goto :python_done
+:python_override
+set "PY_EXE=%WEBP2PNG_PYTHON:"=%"
+:python_done
 
 rem Validate workers as a non-negative integer.
 set "WORKERS_ARG="
@@ -120,6 +135,7 @@ set "OUTPUT_FLAG=--outdir"
 
 if defined DEFAULT_INPUT if not exist "%INPUT_DIR%" mkdir "%INPUT_DIR%"
 
+echo Python: "%PY_EXE%" %PY_ARGS%
 echo Input folder: "%INPUT_DIR%"
 if defined OUTPUT_FLAG goto :echo_output
 echo Output mode: in-place
@@ -137,10 +153,10 @@ echo Converting .webp files recursively...
 echo.
 
 if not defined OUTPUT_VALUE goto :run_inplace
-%PY_CMD% "%SCRIPT%" "%INPUT_DIR%" -r %OUTPUT_FLAG% "%OUTPUT_VALUE%" %WORKERS_ARG% %CLEANUP_ARG% %PROGRESS_ARG% %EXTRA_ARGS%
+"%PY_EXE%" %PY_ARGS% "%SCRIPT%" "%INPUT_DIR%" -r %OUTPUT_FLAG% "%OUTPUT_VALUE%" %WORKERS_ARG% %CLEANUP_ARG% %PROGRESS_ARG% %EXTRA_ARGS%
 goto :after_run
 :run_inplace
-%PY_CMD% "%SCRIPT%" "%INPUT_DIR%" -r %OUTPUT_FLAG% %WORKERS_ARG% %CLEANUP_ARG% %PROGRESS_ARG% %EXTRA_ARGS%
+"%PY_EXE%" %PY_ARGS% "%SCRIPT%" "%INPUT_DIR%" -r %OUTPUT_FLAG% %WORKERS_ARG% %CLEANUP_ARG% %PROGRESS_ARG% %EXTRA_ARGS%
 :after_run
 set "EXIT_CODE=%ERRORLEVEL%"
 
@@ -169,6 +185,7 @@ echo   5  progress interval in seconds
 echo   6+ extra arguments forwarded to webp_to_png_batch.py
 echo.
 echo Environment variable NO_PAUSE=1 skips the final pause.
+echo Environment variable WEBP2PNG_PYTHON sets the Python interpreter path (python.exe).
 echo The launcher exits with the Python script's exit code.
 echo.
 set "EXIT_CODE=0"

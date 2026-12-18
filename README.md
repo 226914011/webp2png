@@ -2,7 +2,7 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-Version 2.0.1
+Version 2.0.2
 
 A small Python tool that converts `.webp` images to `.png` in bulk. It accepts a
 single file or a folder tree, converts in parallel, reports progress and ships
@@ -101,7 +101,7 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
 ```
 
 `py -3 webp_to_png_batch.py --help` lists every option, and `--version` prints
-`webp_to_png_batch.py 2.0.1`.
+`webp_to_png_batch.py 2.0.2`.
 
 ## Upgrading from the previous single-script version
 
@@ -137,6 +137,10 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
   `--cleanup-converted`; an unknown value prints a warning and keeps originals.
 - The implementation moved into the `webp2png` package. `webp_to_png_batch.py`
   is now a thin entry point with the same command-line interface.
+- 2.0.2: the Windows launcher honours the `WEBP2PNG_PYTHON` environment
+  variable (full path to a `python.exe`) before choosing between `py -3` and
+  `python`; CI runs Python 3.8 on `ubuntu-22.04` and uses current
+  `actions/checkout` and `actions/setup-python` releases.
 
 ## Launcher usage (Windows)
 
@@ -160,9 +164,11 @@ Use an empty pair of quotes (`""`) to skip a positional argument you do not
 need. For example, to keep originals without setting an output folder:
 `webp_to_png_launcher.bat "D:\photos\webp" "" 4 keep`.
 
-Set the environment variable `NO_PAUSE=1` to skip the final pause. Run
-`webp_to_png_launcher.bat --help` (or `-h` / `/?`) as the first argument to
-print a short usage summary.
+Set the environment variable `NO_PAUSE=1` to skip the final pause. Set
+`WEBP2PNG_PYTHON` to the full path of a Python interpreter (for example a
+virtual environment's `python.exe`) to make the launcher use it instead of
+`py -3` / `python` on PATH. Run `webp_to_png_launcher.bat --help` (or `-h` /
+`/?`) as the first argument to print a short usage summary.
 
 ### Examples
 
@@ -246,7 +252,7 @@ py -3 -m webp2png [options] INPUT
 | `--executor {auto,threads,processes}` | Conversion executor. Default: `auto`, which runs inline for a single effective worker and otherwise picks threads or processes based on the batch. See [Executors](#executors). |
 | `-q`, `--quiet` | Suppress the live progress bar and per-file `OK`/`SKIP`/`DRY-RUN` lines. The final summary, failure summary, warnings and cleanup result are still printed. |
 | `--report-json PATH` | Write a JSON report of the run to `PATH`; parent folders are created. |
-| `--version` | Print `webp_to_png_batch.py 2.0.1` and exit. |
+| `--version` | Print `webp_to_png_batch.py 2.0.2` and exit. |
 | `-h`, `--help` | Show help and exit. |
 
 Invalid combinations and parser errors exit with code 2: `--outdir` together
@@ -453,7 +459,7 @@ Top-level fields:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `version` | string | `"2.0.1"` for this release. |
+| `version` | string | `"2.0.2"` for this release. |
 | `started_at`, `finished_at` | string | ISO 8601 local time with UTC offset, e.g. `2026-12-16T10:00:00.123456+08:00`. |
 | `input` | string | The input path as given. |
 | `output` | string or `null` | The effective output path (including a path derived by `--outdir`), or `null` for in-place output. |
@@ -486,7 +492,7 @@ already existed):
 
 ```json
 {
-  "version": "2.0.1",
+  "version": "2.0.2",
   "started_at": "2026-12-16T10:00:00.123456+08:00",
   "finished_at": "2026-12-16T10:00:02.456789+08:00",
   "input": "D:\\photos\\webp",
@@ -587,7 +593,8 @@ The tests use temporary folders and require Pillow. `tests/test_webp_to_png.py`
 covers the converter, CLI, progress display, cleanup, JSON reports and
 validation. `tests/test_launcher.py` covers the Windows launcher and is skipped
 on non-Windows systems. GitHub Actions runs the same test command on Windows
-and Ubuntu with Python 3.8, 3.10 and 3.12; see
+with Python 3.8, 3.10 and 3.12, and on Ubuntu with Python 3.10 and 3.12 plus
+Python 3.8 on `ubuntu-22.04`; see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## License

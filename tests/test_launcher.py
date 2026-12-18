@@ -5,7 +5,7 @@ positional argument handling, cleanup flag composition, extra-argument
 forwarding and exit-code propagation are all covered end to end.  The tests
 only run on Windows and are skipped cleanly everywhere else.
 
-Cleanup policy exercised here (v2.0.1): the Python default deletes converted
+Cleanup policy exercised here (v2.0.2): the Python default deletes converted
 originals after a fully successful run.  The launcher passes no cleanup flag
 for the default / ``delete`` modes, ``--keep`` for keep modes (and for
 unrecognized modes, as a safety net), and ``--cleanup-converted`` for
@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -101,6 +102,9 @@ class LauncherTests(unittest.TestCase):
         )
         env = dict(os.environ)
         env["NO_PAUSE"] = "1"
+        # Pin the interpreter to the one running this test suite. CI runners
+        # can have a separate "py -3" installation without Pillow installed.
+        env["WEBP2PNG_PYTHON"] = sys.executable
         completed = subprocess.run(
             command,
             cwd=str(REPO_ROOT),
@@ -129,6 +133,17 @@ class LauncherTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # Default cleanup mode (no cleanup flag)
     # ------------------------------------------------------------------
+    def test_python_env_override_is_used(self):
+        source = self.make_input("input python override")
+        output = self.base / "output python override"
+
+        code, stdout, stderr = self.run_launcher(source, output, "1")
+        self.assertEqual(
+            code, 0, msg="stdout:\n%s\nstderr:\n%s" % (stdout, stderr)
+        )
+        self.assertIn('Python: "%s"' % sys.executable, stdout)
+        self.assertTrue((output / "good.png").is_file())
+
     def test_default_mode_deletes_original_after_success(self):
         source = self.make_input()
         output = self.base / "output folder"
@@ -419,6 +434,7 @@ class LauncherTests(unittest.TestCase):
                     "workers (0 = up to 8 workers, never more than the CPU count)",
                     stdout,
                 )
+                self.assertIn("WEBP2PNG_PYTHON", stdout)
                 self.assertNotIn(
                     "Converting .webp files recursively...", stdout
                 )

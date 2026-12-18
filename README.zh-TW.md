@@ -2,7 +2,7 @@
 
 [English](README.md) | 繁體中文
 
-版本 2.0.1
+版本 2.0.2
 
 一個可批次把 `.webp` 圖片轉換成 `.png` 的 Python 小工具。支援單一檔案或整個
 資料夾、可平行轉換、顯示進度，並附有可雙擊執行的 Windows 啟動器。
@@ -88,7 +88,7 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
 ```
 
 `py -3 webp_to_png_batch.py --help` 會列出所有選項；`--version` 會輸出
-`webp_to_png_batch.py 2.0.1`。
+`webp_to_png_batch.py 2.0.2`。
 
 ## 從先前的單一指令碼版本升級
 
@@ -118,6 +118,9 @@ py -3 -m webp2png "D:\photos\webp" -r --workers 4
   並保留原始檔。
 - 實作已移到 `webp2png` 套件。`webp_to_png_batch.py` 現在是薄型進入點，命令列
   介面相同。
+- 2.0.2：Windows 啟動器支援 `WEBP2PNG_PYTHON` 環境變數（指向 `python.exe` 的
+  完整路徑），優先於 `py -3`／`python` 的預設選擇；CI 的 Python 3.8 工作改用
+  `ubuntu-22.04`，並更新 `actions/checkout` 與 `actions/setup-python` 版本。
 
 ## 啟動器用法（Windows）
 
@@ -140,7 +143,9 @@ webp_to_png_launcher.bat [輸入] [輸出|outdir] [workers] [清理模式] [進�
 情況下保留原始檔：
 `webp_to_png_launcher.bat "D:\photos\webp" "" 4 keep`。
 
-設定環境變數 `NO_PAUSE=1` 可略過最後的暫停。把
+設定環境變數 `NO_PAUSE=1` 可略過最後的暫停。設定 `WEBP2PNG_PYTHON` 為某個
+Python 直譯器的完整路徑（例如虛擬環境的 `python.exe`），可讓啟動器改用該
+直譯器，而不使用 PATH 上的 `py -3`／`python`。把
 `webp_to_png_launcher.bat --help`（或 `-h` / `/?`）放在第一個參數，會印出簡短的
 用法說明。
 
@@ -222,7 +227,7 @@ py -3 -m webp2png [選項] 輸入
 | `--executor {auto,threads,processes}` | 轉換執行器。預設為 `auto`：只有一個有效 worker 時直接依序轉換，否則依批次大小選擇執行緒或行程。詳見下方「執行器」一節。 |
 | `-q`, `--quiet` | 隱藏即時進度條與每個檔案的 `OK`/`SKIP`/`DRY-RUN` 狀態列。最終摘要、失敗摘要、警告與清理結果仍會輸出。 |
 | `--report-json PATH` | 把本次執行的 JSON 報告寫到 `PATH`；會自動建立上層資料夾。 |
-| `--version` | 輸出 `webp_to_png_batch.py 2.0.1` 後結束。 |
+| `--version` | 輸出 `webp_to_png_batch.py 2.0.2` 後結束。 |
 | `-h`, `--help` | 顯示說明後結束。 |
 
 無效的選項組合與參數解析錯誤會以結束代碼 2 結束：`--outdir` 與 `-o` 同時使用、
@@ -400,7 +405,7 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 
 | 欄位 | 型別 | 說明 |
 | --- | --- | --- |
-| `version` | string | 本版本的 `"2.0.1"`。 |
+| `version` | string | 本版本的 `"2.0.2"`。 |
 | `started_at`, `finished_at` | string | 含 UTC 時差的 ISO 8601 當地時間，例如 `2026-12-16T10:00:00.123456+08:00`。 |
 | `input` | string | 命令列上指定的輸入路徑。 |
 | `output` | string 或 `null` | 實際生效的輸出路徑（包含 `--outdir` 推導出的路徑）；就地輸出時為 `null`。 |
@@ -430,7 +435,7 @@ py -3 -m webp2png "D:\photos\webp" -r --dry-run
 
 ```json
 {
-  "version": "2.0.1",
+  "version": "2.0.2",
   "started_at": "2026-12-16T10:00:00.123456+08:00",
   "finished_at": "2026-12-16T10:00:02.456789+08:00",
   "input": "D:\\photos\\webp",
@@ -523,8 +528,9 @@ py -3 -m unittest discover -s tests -v
 測試會在暫存資料夾中執行，並需要先安裝 Pillow。
 `tests/test_webp_to_png.py` 涵蓋轉換器、命令列介面、進度顯示、清理、JSON 報告與
 驗證；`tests/test_launcher.py` 涵蓋 Windows 啟動器，在非 Windows 系統上會被略過。
-GitHub Actions 會在 Windows 與 Ubuntu 上，以 Python 3.8、3.10 與 3.12 執行相同的
-測試命令；請見 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
+GitHub Actions 會在 Windows 上以 Python 3.8、3.10 與 3.12，以及在 Ubuntu 上以
+Python 3.10 與 3.12（另加 `ubuntu-22.04` 的 Python 3.8）執行相同的測試命令；
+請見 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
 
 ## 授權
 
