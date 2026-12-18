@@ -1,5 +1,7 @@
 # WebP to PNG Batch Converter
 
+[![CI](https://github.com/226914011/webp2png/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/226914011/webp2png/actions/workflows/ci.yml)
+
 English | [繁體中文](README.zh-TW.md)
 
 Version 2.0.2

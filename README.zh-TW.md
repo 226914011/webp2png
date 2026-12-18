@@ -1,5 +1,7 @@
 # WebP 轉 PNG 批次轉換工具
 
+[![CI](https://github.com/226914011/webp2png/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/226914011/webp2png/actions/workflows/ci.yml)
+
 [English](README.md) | 繁體中文
 
 版本 2.0.2
